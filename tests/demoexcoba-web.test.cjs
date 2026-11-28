@@ -1,4 +1,6 @@
 'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { context, memoryStorage } = require('./test-utils.cjs');
@@ -207,9 +209,14 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   assert.equal(temarioItems.filter(i => forbiddenRe.test(JSON.stringify(i))).length, 0, 'No temario item may contain Respuesta modelo or fake filler');
   assert.equal(temarioItems.filter(i => i.tipo === 4 && /^(?:s[ií]|no)(?:\s*$|[.,;:!?])/i.test(i.correctAnswer)).length, 0, 'No tipo 4 may have trivial Sí/No correctAnswer');
   assert.equal(new Set(temarioItems.map(i => i.question.toLowerCase().replace(/\s+/g, ' ').trim())).size, 2520, 'All 2,520 temario questions must be unique');
-  assert.equal(temarioItems.filter(i => /villa luna|ordena: cierre|gr[aá]fica b:/i.test(i.question)).length, 0, 'Banned robotic templates must be absent');
+  assert.equal(temarioItems.filter(i => /villa luna|ordena: cierre|gr[aá]fica b:|sobre .+ a dice «ya son/i.test(i.question)).length, 0, 'Banned robotic templates must be absent');
   const optionSpoilerRe = /\(\s*(?:ej\.|como\s|por\s+presencia|la\s+fuerza\s+es|ataque\s+personal|flashback|aumenta\s+\d|identificaci[oó]n\s+directa|primera\s+persona)/i;
   assert.equal(temarioItems.filter(i => i.tipo === 4 && i.options.some(o => optionSpoilerRe.test(o.text))).length, 0, 'Tipo 4 options must never contain example/definition spoilers');
+  const { artisanalFiles } = require('../scripts/lib/artisanal/index.cjs');
+  for (const f of artisanalFiles) {
+    const lc = fs.readFileSync(path.resolve(__dirname, '..', 'scripts', 'lib', 'artisanal', f), 'utf8').split(/\r?\n/).length;
+    assert.ok(lc <= 600, `Artisanal file exceeds 600 lines: ${f} (${lc})`);
+  }
   const visualTemario = temarioItems.filter(i => i.canvasSpec || i.figureSvg);
   assert.ok(visualTemario.length >= 200, 'Temario must include >= 200 visual-support items across Math/Physics/Geo/History');
   const drawers = require('../composables/demoCanvasDrawers.js');

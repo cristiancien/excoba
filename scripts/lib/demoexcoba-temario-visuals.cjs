@@ -346,10 +346,12 @@ function attachTemarioVisual(item) {
   } else if (ref.startsWith('2.4.1') || ref.startsWith('2.4.2')) {
     spec = buildGeoHistoryVisual(item);
   }
-  // Guardia antiespoiler: si el visual es timeline y contiene el año exacto de la respuesta, no adjuntarlo
-  if (spec && spec.kind === 'timeline' && /^\d{4}\.?$/.test(String(item.correctAnswer || '').trim())) {
-    const yr = String(item.correctAnswer).trim().replace(/\.$/, '');
-    if (JSON.stringify(spec).includes(yr)) spec = null;
+  // Guardia antiespoiler: si el visual es timeline y contiene algún año de la respuesta u opciones, no adjuntarlo
+  if (spec && spec.kind === 'timeline') {
+    const ansBlob = JSON.stringify([item.correctAnswer || '', item.options || []]);
+    const yrs = ansBlob.match(/\b(1[0-9]{3}|20[0-2][0-9])\b/g) || [];
+    const specTxt = JSON.stringify(spec);
+    if (yrs.some(yr => specTxt.includes(yr))) spec = null;
   }
   return spec ? { ...item, canvasSpec: spec } : item;
 }
