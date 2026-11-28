@@ -133,6 +133,14 @@
       if (!Object.keys(map).length) return 'Sin responder';
       return (item.categories || []).map(c => `${c.title}: ${(item.statements || []).filter(s => map[s.id] === c.id).map(s => s.text).join('; ') || '—'}`).join(' | ');
     }
+    if (item.tipo === 6) {
+      const seq = Array.isArray(answer.seq) ? answer.seq : [];
+      return seq.length ? seq.map((id, i) => `${i + 1}. ${(item.sentences || []).find(s => s.id === id)?.text || id}`).join(' → ') : 'Sin responder';
+    }
+    if (item.tipo === 12) {
+      const rows = (item.rows || []).map(r => `${r.prompt} → ${answer.rows?.[r.key] || '—'}`);
+      return Object.values(answer.rows || {}).some(Boolean) ? rows.join(' | ') : 'Sin responder';
+    }
     return 'Sin responder';
   }
 
@@ -200,6 +208,14 @@
       const stmts = item.statements || [];
       return stmts.length > 0 && stmts.every(s => map[s.id] === s.category);
     }
+    if (item.tipo === 6) {
+      const seq = Array.isArray(answer.seq) ? answer.seq : [];
+      return seq.length === (item.sentences || []).length && seq.every((id, i) => id === item.sentences[i].id);
+    }
+    if (item.tipo === 12) {
+      const map = answer.rows || {};
+      return (item.rows || []).length > 0 && item.rows.every(r => String(map[r.key] || '').trim().toLowerCase() === r.expected.trim().toLowerCase());
+    }
     return false;
   }
 
@@ -217,6 +233,8 @@
     if (item.tipo === 7) return String(answer.text ?? '').trim().length > 0;
     if (item.tipo === 4) return Boolean(answer.optionId);
     if (item.tipo === 5) return (item.statements || []).length > 0 && (item.statements || []).every(s => Boolean(answer.map?.[s.id]));
+    if (item.tipo === 6) return Array.isArray(answer.seq) && answer.seq.length > 0;
+    if (item.tipo === 12) return Object.values(answer.rows || {}).some(v => String(v || '').trim().length > 0);
     return false;
   }
 

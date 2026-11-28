@@ -7,6 +7,8 @@
         <span v-if="item.tipo === 7">Resuelve el problema y escribe el valor numérico exacto en el recuadro.</span>
         <span v-else-if="item.tipo === 4">Lee el planteamiento, haz clic en el espacio subrayado y selecciona la opción correcta.</span>
         <span v-else-if="item.tipo === 5">Selecciona cada tarjeta y haz clic en la categoría correspondiente.</span>
+        <span v-else-if="item.tipo === 6">Haz clic en cada enunciado en el orden lógico o cronológico correcto.</span>
+        <span v-else-if="item.tipo === 12">Selecciona en cada fila la opción que corresponda correctamente.</span>
       </template>
     </div>
 
@@ -138,6 +140,23 @@
           </div>
         </div>
       </div>
+
+      <div v-else-if="item.tipo === 6" class="order-list">
+        <button v-for="s in orderedDisplaySentences" :key="s.id" type="button" class="order-item" :class="{ picked: seqIndex(s.id) >= 0 }" @click="toggleSeq(s.id)">
+          <span class="order-num">{{ seqIndex(s.id) >= 0 ? seqIndex(s.id) + 1 : '•' }}</span>
+          <span v-latex="s.text"></span>
+        </button>
+      </div>
+
+      <div v-else-if="item.tipo === 12" class="rows-wrap">
+        <div v-for="r in item.rows" :key="r.key" class="demo-num-box">
+          <span style="flex:1" v-latex="r.prompt"></span>
+          <select v-if="r.options.length" class="row-sel" :value="answer.rows?.[r.key] || ''" @change="setRow(r.key, $event.target.value)">
+            <option value="">Selecciona…</option>
+            <option v-for="o in r.options" :key="o" :value="o">{{ o }}</option>
+          </select>
+        </div>
+      </div>
     </template>
   </div>
 </template>
@@ -196,6 +215,12 @@ export default {
     watch(() => [props.item.id, renderedTokenHtml.value, htmlHost.value], renderMathInHost, { flush: 'post', immediate: true });
 
     const selectedTemarioOpt = computed(() => (props.item.options || []).find(o => o.id === props.answer?.optionId) || null);
+    const orderedDisplaySentences = computed(() => {
+      const sents = props.item.sentences || [];
+      if (!Array.isArray(props.item.displayOrder) || !props.item.displayOrder.length) return sents;
+      const byId = new Map(sents.map(s => [s.id, s]));
+      return props.item.displayOrder.map(id => byId.get(id)).filter(Boolean);
+    });
     const catMap = computed(() => props.answer?.map || {});
     const unassignedStatements = computed(() => (props.item.statements || []).filter(s => !catMap.value[s.id]));
     const statementsInCat = cid => (props.item.statements || []).filter(s => catMap.value[s.id] === cid);
@@ -324,8 +349,8 @@ export default {
         return;
       }
 
-      if (it.isOriginal && it.tipo === 6 && num >= 0 && it.sentences?.[num]) {
-        ev.preventDefault(); toggleSeq(it.sentences[num].id); return;
+      if (it.tipo === 6 && num >= 0 && orderedDisplaySentences.value[num]) {
+        ev.preventDefault(); toggleSeq(orderedDisplaySentences.value[num].id); return;
       }
       if (it.isOriginal && (it.tipo === 16 || it.tipo === 18) && num >= 0 && phraseIds.value[num]) {
         ev.preventDefault(); togglePicked(phraseIds.value[num]); return;
@@ -346,7 +371,7 @@ export default {
 
     return {
       tokenMenuOpen, openTok, activeChipId, htmlHost, primaryInput, activeTokenObj, renderedTokenHtml, phraseIds,
-      selectedTemarioOpt, unassignedStatements, statementsInCat, assignChip, unassignChip, pickOrigToken,
+      selectedTemarioOpt, unassignedStatements, statementsInCat, orderedDisplaySentences, assignChip, unassignChip, pickOrigToken,
       onParrafoTokenClick, seqIndex, toggleSeq, togglePicked, renderedPhraseHtml, onPhraseClick,
       setRow, setField, normalizeField, normalizeTemarioNum, formatPoly,
     };

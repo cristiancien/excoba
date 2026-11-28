@@ -1,16 +1,21 @@
 'use strict';
-// ============================================================================
-// demoexcoba-temario-web.cjs - Generador web independiente del banco Temario:
-// 20 reactivos x 126 temas de Temario.pdf (2,520 reactivos) a partir de
-// data/source-bank.json, sin dependencias de patch/ ni recovered/.
-// ============================================================================
+// Generador web independiente del banco Temario: 126 temas × 20 reactivos = 2,520 reactivos.
+// Garantiza: 0 "Respuesta modelo", 0 "Sí;/No;" abiertas, 0 duplicados exactos globales,
+// 0 distractores heterogéneos y diversidad de formatos EXCOBA (tipos 4, 5, 6, 7, 12).
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseScalar } = require('../../composables/answerValidation.js');
-
-const REVIEW_REQUIRED = /justifica|explica|comprueba|demuestra|corrige|dibuja|traza|representa|construye|describe|modelo|factoriza|racionaliza|fracción irreducible|notación científica|decimal exacto|redondea/i;
+const {
+  FORBIDDEN_RE, cleanText, stripLatex, deterministicHash, deterministicShuffle,
+  templateFingerprint, isObjectiveCandidate, normKey, pickPlausibleDistractors, mkTipo4, mkTipo7,
+} = require('./demoexcoba-distractors.cjs');
+const { getSpanishOriginals } = require('./demoexcoba-spanish-bank.cjs');
+const { getLenguajeOriginals } = require('./demoexcoba-lenguaje-bank.cjs');
+const { getSciencesOriginals } = require('./demoexcoba-sciences-bank.cjs');
+const { getSocialsOriginals } = require('./demoexcoba-socials-bank.cjs');
+const { synthesizeMathItems } = require('./demoexcoba-math-synth.cjs');
 
 const TEMARIO_PACKAGES = Object.freeze([
   { id: 170, prefix: '1.1', stage: 'EDUCACIÓN PRIMARIA', subject: 'Español', careerCode: 'TEM170PRI01', careerName: 'TEMARIO EXCOBA - PRIMARIA ESPAÑOL (200)' },
@@ -19,253 +24,271 @@ const TEMARIO_PACKAGES = Object.freeze([
   { id: 173, prefix: '2.2', stage: 'EDUCACIÓN SECUNDARIA', subject: 'Matemáticas', careerCode: 'TEM173SEC02', careerName: 'TEMARIO EXCOBA - SECUNDARIA MATEMÁTICAS (320)' },
   { id: 174, prefix: '2.3', stage: 'EDUCACIÓN SECUNDARIA', subject: 'Ciencias Naturales', careerCode: 'TEM174SEC03', careerName: 'TEMARIO EXCOBA - SECUNDARIA CIENCIAS NATURALES (240)' },
   { id: 175, prefix: '2.4', stage: 'EDUCACIÓN SECUNDARIA', subject: 'Ciencias Sociales', careerCode: 'TEM175SEC04', careerName: 'TEMARIO EXCOBA - SECUNDARIA CIENCIAS SOCIALES (380)' },
-  { id: 176, prefix: '3.2', stage: 'BACHILLERATO', subject: 'Matemáticas para Cálculo', careerCode: 'TEM176BAC01', careerName: 'TEMARIO EXCOBA - BACHILLERATO MATEMÁTICAS CÁLCULO (500)' },
+  { id: 176, prefix: '3.2', stage: 'BACHILLERATO', subject: 'Matemáticas para Cálculo', careerCode: 'TEM176BAC01', careerName: 'TEMARIO EXCOBA - BACHILLERATO MATEMÁTICAS (500)' },
   { id: 177, prefix: '3.3', stage: 'BACHILLERATO', subject: 'Física', careerCode: 'TEM177BAC02', careerName: 'TEMARIO EXCOBA - BACHILLERATO FÍSICA (160)' },
   { id: 178, prefix: '3.5', stage: 'BACHILLERATO', subject: 'Lenguaje', careerCode: 'TEM178BAC03', careerName: 'TEMARIO EXCOBA - BACHILLERATO LENGUAJE (420)' },
 ]);
 
 const REACTIVOS_PER_TOPIC = 20;
+const MATH_PREFIXES = new Set(['1.2', '2.2', '3.2']);
 
-const cleanText = v => String(v ?? '').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl').replace(/\s+/g, ' ').trim();
-
-function stripLatex(value) {
-  return cleanText(value)
-    .replace(/\$([^$]*)\$/g, '$1')
-    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
-    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
-    .replace(/\\times|\\cdot/g, '×').replace(/\\div/g, '÷')
-    .replace(/\\pi/g, 'π').replace(/\\le/g, '≤').replace(/\\ge/g, '≥')
-    .replace(/\\neq/g, '≠').replace(/\\approx/g, '≈').replace(/\\pm/g, '±')
-    .replace(/\\circ/g, '°').replace(/\\infty/g, '∞').replace(/[{}]/g, '')
-    .replace(/\s+/g, ' ').trim();
+function getDomainOriginals(topicRef) {
+  return [
+    ...getSpanishOriginals(topicRef),
+    ...getLenguajeOriginals(topicRef),
+    ...getSciencesOriginals(topicRef),
+    ...getSocialsOriginals(topicRef),
+  ];
 }
 
-function deterministicHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
+// Convierte un reactivo desde un candidato objetivo de source-bank.json (tipo 7 para matemáticas, tipo 4 para otras áreas)
+function convertSourceCandidate(raw, meta, sameTemplateAnswers, sameBlockAnswers, sameTopicAnswers, isMath, seed) {
+  if (!isObjectiveCandidate(raw, isMath)) return null;
+  const q = cleanText(raw.q);
+  const a = cleanText(raw.a);
+  const work = cleanText(raw.work);
+  const stim = cleanText(raw.intro);
+  const itemMeta = {
+    ...meta, sourceCode: raw.uid, level: raw.level || meta.level,
+    skill: cleanText(raw.skill) || meta.skill, stimulus: stim, question: q,
+    explanation: work || `Respuesta correcta: ${a}.`,
+  };
+  if (isMath) {
+    const scalar = parseScalar(raw.a);
+    const numOk = scalar && Number.isFinite(scalar.n / scalar.d) && Math.abs(scalar.n / scalar.d) < 1e9
+      ? Math.round((scalar.n / scalar.d) * 10000) / 10000 : null;
+    const tol = numOk !== null ? (Number.isInteger(numOk) ? 0.01 : 0.05) : 0.01;
+    return mkTipo7(itemMeta, stripLatex(a), numOk, tol, scalar?.unit || '');
   }
-  return h;
+  // No-matemáticas: solo aceptar si obtenemos 3 distractores plausibles y 100% homogéneos
+  const distractors = pickPlausibleDistractors(a, sameTemplateAnswers, sameBlockAnswers, sameTopicAnswers, seed);
+  if (distractors.length < 3) return null;
+  return mkTipo4(itemMeta, a, distractors, seed);
 }
 
-function deterministicShuffle(arr, seed) {
-  const copy = [...arr];
-  let s = seed >>> 0;
-  for (let i = copy.length - 1; i > 0; i--) {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    const j = s % (i + 1);
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function pickDistractors(correctAns, pool, seed, count = 3) {
-  const norm = s => stripLatex(s).toLowerCase();
-  const seen = new Set([norm(correctAns)]);
-  const unique = [];
-  for (const cand of deterministicShuffle(pool, seed)) {
-    const clean = cleanText(cand);
-    const key = norm(clean);
-    if (!clean || clean.length > 150 || seen.has(key)) continue;
-    seen.add(key);
-    unique.push(clean);
-    if (unique.length >= count) break;
-  }
-  return unique;
-}
-
-function buildNumericDistractors(val, unit, seed) {
-  const out = [];
-  const seen = new Set([String(val)]);
-  for (const d of deterministicShuffle([1, -1, 2, -2, 3, 5, 10, 0.5], seed)) {
-    const cand = Math.abs(val) >= 10 ? Math.round((val + d) * 100) / 100 : Math.round((val + d * 0.5) * 100) / 100;
-    if (seen.has(String(cand))) continue;
-    seen.add(String(cand));
-    out.push(unit ? `${cand} ${unit}` : String(cand));
-    if (out.length >= 3) break;
-  }
-  return out;
-}
-
-function extractShortFact(work, fallbackAnswer) {
-  const clean = cleanText(work);
-  const firstClause = clean.split(/(?<=[.!?])\s+/)[0] || clean;
-  if (firstClause.length >= 16 && firstClause.length <= 140 && stripLatex(firstClause).toLowerCase() !== stripLatex(fallbackAnswer).toLowerCase()) {
-    return firstClause;
-  }
-  return `Resultado verificado: ${cleanText(fallbackAnswer)}`;
-}
-
-function selectTwentyForTopic(ref, candidateBlocks, usedIds, fallbackPool) {
-  const perLevel = { 1: [], 2: [], 3: [], 4: [] };
-  const allCandidates = [];
+// Selecciona candidatos objetivos con estricta diversidad de plantilla y 0 duplicados globales
+function selectDiverseCandidates(ref, candidateBlocks, fallbackPool, usedIds, globalSeenQ, isMath, needed, topicAnswers, subTplAnswerMap) {
+  const rawPool = [];
   for (const block of candidateBlocks) {
+    const blockAnswers = block.items.filter(it => isObjectiveCandidate(it, isMath)).map(it => cleanText(it.a));
     for (let i = 0; i < block.items.length; i++) {
       const it = block.items[i];
-      allCandidates.push({
-        ...it, uid: `${block.code}.${String(i + 1).padStart(3, '0')}`,
-        blockCode: block.code, blockTitle: block.title, area: block.area, intro: block.intro || '',
+      if (!isObjectiveCandidate(it, isMath)) continue;
+      const fp = templateFingerprint(it.q);
+      const tplKey = `${block.code}:${fp}`;
+      const tplAnswers = subTplAnswerMap.get(tplKey) || [];
+      rawPool.push({
+        ...it, uid: `${block.code}_${String(i + 1).padStart(3, '0')}`,
+        blockCode: block.code, blockAnswers, tplAnswers, intro: block.intro || '', fp,
       });
     }
   }
-  const offset = deterministicHash(ref) % Math.max(1, allCandidates.length);
-  const rotated = [...allCandidates.slice(offset), ...allCandidates.slice(0, offset)];
-  for (const cand of rotated) {
-    if (perLevel[cand.level].length < 5 && !usedIds.has(cand.uid)) {
-      perLevel[cand.level].push(cand);
-      usedIds.add(cand.uid);
-    }
-  }
-  const chosen = [...perLevel[1], ...perLevel[2], ...perLevel[3], ...perLevel[4]];
-  if (chosen.length < REACTIVOS_PER_TOPIC) {
-    const localUsed = new Set(chosen.map(c => c.uid));
-    for (const cand of [...rotated, ...fallbackPool]) {
-      if (chosen.length >= REACTIVOS_PER_TOPIC) break;
-      if (!localUsed.has(cand.uid)) {
-        chosen.push(cand);
-        localUsed.add(cand.uid);
+  const seedBase = deterministicHash(`sel:${ref}`);
+  const ordered = deterministicShuffle(rawPool, seedBase);
+  const fallbackOrdered = deterministicShuffle(
+    fallbackPool.filter(it => isObjectiveCandidate(it, isMath)),
+    seedBase ^ 0x55aa33cc
+  );
+
+  const chosen = [];
+  const localIds = new Set();
+  const fpCount = new Map();
+
+  const tryPick = (pool, maxPerFp, allowReusedAcrossTopics) => {
+    for (const cand of pool) {
+      if (chosen.length >= needed) break;
+      if (localIds.has(cand.uid)) continue;
+      if (!allowReusedAcrossTopics && usedIds.has(cand.uid)) continue;
+      const qKey = normKey(cand.q);
+      if (globalSeenQ.has(qKey)) continue;
+      const curFp = fpCount.get(cand.fp) || 0;
+      if (curFp >= maxPerFp) continue;
+      if (!isMath) {
+        const probeDists = pickPlausibleDistractors(
+          cand.a, cand.tplAnswers, cand.blockAnswers, topicAnswers, deterministicHash(`${ref}|${cand.uid}`)
+        );
+        if (probeDists.length < 3) continue;
       }
+      chosen.push(cand);
+      localIds.add(cand.uid);
+      globalSeenQ.add(qKey);
+      fpCount.set(cand.fp, curFp + 1);
+      if (!allowReusedAcrossTopics) usedIds.add(cand.uid);
     }
-  }
-  return chosen.slice(0, REACTIVOS_PER_TOPIC).sort((a, b) => a.level - b.level);
-}
-
-function buildReactivo(raw, { ref, topicTitle, pkg, itemIdx, topicAnswerPool, areaAnswerPool }) {
-  const seed = deterministicHash(`${ref}:${itemIdx}:${raw.uid}`);
-  const isMathPkg = ['1.2', '2.2', '3.2'].includes(pkg.prefix);
-  const scalar = !REVIEW_REQUIRED.test(`${raw.q} ${raw.intro}`) ? parseScalar(raw.a) : null;
-  const scalarVal = scalar ? Number(scalar.n) / Number(scalar.d) : NaN;
-  const code = `T${ref.replace(/\./g, '_')}_${String(itemIdx + 1).padStart(2, '0')}`;
-
-  const base = {
-    id: code,
-    packageId: pkg.id,
-    stage: pkg.stage,
-    subject: pkg.subject,
-    topicRef: ref,
-    topicTitle: cleanText(topicTitle),
-    sourceCode: raw.uid,
-    level: raw.level,
-    skill: cleanText(raw.skill),
-    calculator: ['1.2', '2.2', '2.3', '3.2', '3.3'].includes(pkg.prefix),
-    stimulus: cleanText(raw.intro),
-    question: cleanText(raw.q),
-    correctAnswer: cleanText(raw.a),
-    explanation: cleanText(raw.work),
   };
 
-  // Todas las preguntas de Matemáticas son de respuesta abierta (input box, tipo 7)
-  if (isMathPkg) {
-    const numOk = scalar && Number.isFinite(scalarVal) && Math.abs(scalarVal) < 1e9;
-    return {
-      ...base,
-      tipo: 7,
-      numericValue: numOk ? Math.round(scalarVal * 10000) / 10000 : null,
-      tolerance: numOk ? (Number.isInteger(scalarVal) ? 0.01 : 0.05) : 0.01,
-      unit: numOk ? (scalar.unit || '') : '',
-      expectedText: stripLatex(raw.a),
-    };
+  // Rondas progresivas: priorizar 1 por plantilla sin reusar entre temas -> 2 por plantilla -> fallback mismo paquete
+  for (const cap of [1, 2, 3]) {
+    tryPick(ordered, cap, false);
+    if (chosen.length >= needed) break;
   }
-
-  if (scalar && Number.isFinite(scalarVal) && Math.abs(scalarVal) < 1e9 && itemIdx % 4 !== 3) {
-    return {
-      ...base,
-      tipo: 7,
-      numericValue: Math.round(scalarVal * 10000) / 10000,
-      tolerance: Number.isInteger(scalarVal) ? 0.01 : 0.05,
-      unit: scalar.unit || '',
-    };
+  if (chosen.length < needed) {
+    for (const cap of [1, 2, 3]) {
+      tryPick(fallbackOrdered, cap, false);
+      if (chosen.length >= needed) break;
+    }
   }
-
-  if (itemIdx % 4 === 3) {
-    const distractors = pickDistractors(raw.a, [...topicAnswerPool, ...areaAnswerPool], seed, 3);
-    const fallbackDist = Number.isFinite(scalarVal)
-      ? buildNumericDistractors(scalarVal, scalar.unit || '', seed)
-      : ['Enunciado contrario al texto', 'Dato no relacionado con el caso'];
-    const wrongs = distractors.length >= 2 ? distractors.slice(0, 2) : [...distractors, ...fallbackDist].slice(0, 2);
-    const statements = deterministicShuffle([
-      { id: 1, text: cleanText(raw.a), category: 'correcta' },
-      { id: 2, text: extractShortFact(raw.work, raw.a), category: 'correcta' },
-      { id: 3, text: wrongs[0] || 'Dato incongruente con el enunciado', category: 'incorrecta' },
-      { id: 4, text: wrongs[1] || 'Conclusión incompatible con el tema', category: 'incorrecta' },
-    ], seed);
-    return {
-      ...base,
-      tipo: 5,
-      categories: [
-        { id: 'correcta', title: 'Representa la respuesta / idea correcta' },
-        { id: 'incorrecta', title: 'No corresponde al reactivo' },
-      ],
-      statements,
-    };
+  if (chosen.length < needed) {
+    for (const cap of [2, 4, 6]) {
+      tryPick(ordered, cap, true);
+      if (chosen.length >= needed) break;
+    }
   }
-
-  let distractors = pickDistractors(raw.a, [...topicAnswerPool, ...areaAnswerPool], seed, 3);
-  if (distractors.length < 3 && Number.isFinite(scalarVal)) {
-    distractors = [...distractors, ...buildNumericDistractors(scalarVal, scalar.unit || '', seed)].slice(0, 3);
+  if (chosen.length < needed) {
+    for (const cap of [2, 4, 8]) {
+      tryPick(fallbackOrdered, cap, true);
+      if (chosen.length >= needed) break;
+    }
   }
-  while (distractors.length < 3) distractors.push(`Alternativa ${distractors.length + 1}`);
-  const options = deterministicShuffle([
-    { id: 'A', text: cleanText(raw.a), isCorrect: true },
-    ...distractors.slice(0, 3).map((text, k) => ({ id: String.fromCharCode(66 + k), text, isCorrect: false })),
-  ], seed).map((opt, idx) => ({ ...opt, id: String.fromCharCode(65 + idx) }));
-
-  return { ...base, tipo: 4, tokenId: `ID1_${code}`, options };
+  return chosen;
 }
 
 function buildTemarioWebBank(sourcePath = path.join(__dirname, '..', '..', 'data', 'source-bank.json')) {
   const rawBytes = fs.readFileSync(sourcePath);
   const source = JSON.parse(rawBytes.toString('utf8'));
-  const version = 'web-demoexcoba-' + crypto.createHash('sha256').update(rawBytes).digest('hex').slice(0, 10);
+  const version = `web-demoexcoba-v3-${crypto.createHash('sha256').update(rawBytes).digest('hex').slice(0, 10)}`;
 
   const pkgByPrefix = new Map(TEMARIO_PACKAGES.map(p => [p.prefix, p]));
   const usedIds = new Set();
-  const packages = TEMARIO_PACKAGES.map(p => ({ ...p, topics: [], items: [] }));
-  const pkgMap = new Map(packages.map(p => [p.id, p]));
+  const globalSeenQ = new Set();
 
-  const areaPools = new Map();
+  // Mapear respuestas objetivas por sub-plantilla (block:fp) y por paquete/prefijo
+  const subTplAnswerMap = new Map();
+  const pkgAnswerPools = new Map();
   for (const b of source.blocks) {
-    if (!areaPools.has(b.area)) areaPools.set(b.area, []);
-    for (const it of b.items) areaPools.get(b.area).push(it.a);
+    const isMathBlock = b.area === 'Matemáticas';
+    for (const it of b.items) {
+      if (!isObjectiveCandidate(it, isMathBlock)) continue;
+      const key = `${b.code}:${templateFingerprint(it.q)}`;
+      if (!subTplAnswerMap.has(key)) subTplAnswerMap.set(key, []);
+      subTplAnswerMap.get(key).push(cleanText(it.a));
+    }
+    for (const r of (b.refs || [])) {
+      const pref = r.split('.').slice(0, 2).join('.');
+      if (!pkgAnswerPools.has(pref)) pkgAnswerPools.set(pref, []);
+      const isM = MATH_PREFIXES.has(pref);
+      for (const it of b.items) {
+        if (isObjectiveCandidate(it, isM)) pkgAnswerPools.get(pref).push(cleanText(it.a));
+      }
+    }
   }
 
-  const allTopics = [];
+  const pkgsMap = new Map(TEMARIO_PACKAGES.map(p => [p.id, { ...p, topics: [], items: [] }]));
   const allItems = [];
+
   for (const row of source.curriculum) {
     const ref = row.reference;
     const prefix = ref.split('.').slice(0, 2).join('.');
     const pkgMeta = pkgByPrefix.get(prefix);
     if (!pkgMeta) throw new Error(`Prefijo de temario sin paquete: ${ref}`);
-    const pkg = pkgMap.get(pkgMeta.id);
+    const pkg = pkgsMap.get(pkgMeta.id);
+    const isMath = MATH_PREFIXES.has(prefix);
+    const topicTitle = cleanText(row.title);
 
-    const blocks = source.blocks.filter(b => b.refs.includes(ref));
-    const fallbackPool = source.blocks
-      .filter(b => b.refs.some(r => r.startsWith(prefix + '.')))
-      .flatMap(b => b.items.map((it, i) => ({
-        ...it, uid: `${b.code}.${String(i + 1).padStart(3, '0')}`,
-        blockCode: b.code, blockTitle: b.title, area: b.area, intro: b.intro || '',
-      })));
+    const candidateBlocks = source.blocks.filter(b => (b.refs || []).includes(ref));
+    const fallbackBlocks = source.blocks.filter(b => (b.refs || []).some(r => r.startsWith(prefix + '.')));
+    const fallbackPool = fallbackBlocks.flatMap(b => {
+      const bAns = b.items.filter(it => isObjectiveCandidate(it, isMath)).map(it => cleanText(it.a));
+      return b.items.map((it, i) => {
+        const fp = templateFingerprint(it.q);
+        return {
+          ...it, uid: `${b.code}_${String(i + 1).padStart(3, '0')}`,
+          blockCode: b.code, blockAnswers: bAns,
+          tplAnswers: subTplAnswerMap.get(`${b.code}:${fp}`) || [],
+          intro: b.intro || '', fp,
+        };
+      });
+    });
 
-    const selected = selectTwentyForTopic(ref, blocks, usedIds, fallbackPool);
-    const topicAnswerPool = blocks.flatMap(b => b.items.map(it => it.a));
-    const areaAnswerPool = blocks[0] ? (areaPools.get(blocks[0].area) || []) : [];
-    const startIndex = pkg.items.length + 1;
-    const topicItems = selected.map((raw, itemIdx) => buildReactivo(raw, {
-      ref, topicTitle: row.title, pkg, itemIdx, topicAnswerPool, areaAnswerPool,
-    }));
-    const topicRecord = {
-      ref, title: cleanText(row.title), packageId: pkg.id,
-      stage: pkg.stage, subject: pkg.subject, count: topicItems.length,
-      startIndex, endIndex: startIndex + topicItems.length - 1,
-    };
-    pkg.topics.push(topicRecord);
-    pkg.items.push(...topicItems);
-    allTopics.push(topicRecord);
-    allItems.push(...topicItems);
+    const topicAnswers = candidateBlocks.flatMap(b =>
+      b.items.filter(it => isObjectiveCandidate(it, isMath)).map(it => cleanText(it.a))
+    );
+    const combinedTopicAnswers = [...topicAnswers, ...(pkgAnswerPools.get(prefix) || [])];
+
+    const makeMeta = (idx) => ({
+      id: `T${ref.replace(/\./g, '_')}_${String(idx + 1).padStart(2, '0')}`,
+      code: `T${ref.replace(/\./g, '_')}_${String(idx + 1).padStart(2, '0')}`,
+      packageId: pkgMeta.id, stage: pkgMeta.stage, subject: pkgMeta.subject,
+      topicRef: ref, topicTitle,
+      level: (idx % 4) + 1, skill: 'Comprensión y razonamiento aplicado',
+      calculator: ['1.2', '2.2', '2.3', '3.2', '3.3'].includes(prefix),
+    });
+
+    const topicItems = [];
+
+    // 1) Reactivos originales de filosofía EXCOBA del dominio (Español, Lenguaje, Ciencias, Sociales)
+    const origFactories = getDomainOriginals(ref);
+    for (let i = 0; i < origFactories.length && topicItems.length < REACTIVOS_PER_TOPIC; i++) {
+      const built = origFactories[i](makeMeta(topicItems.length), deterministicHash(`orig:${ref}:${i}`));
+      const qKey = normKey(built.question);
+      if (!globalSeenQ.has(qKey)) {
+        globalSeenQ.add(qKey);
+        topicItems.push(built);
+      }
+    }
+
+    // 2) En Matemáticas: sintetizar 3-4 problemas paramétricos aplicados (máximo 2 por generador)
+    if (isMath) {
+      const synthCount = Math.min(4, REACTIVOS_PER_TOPIC - topicItems.length);
+      const synth = synthesizeMathItems(ref, synthCount, offset => makeMeta(topicItems.length + offset));
+      for (const s of synth) {
+        const qKey = normKey(s.question);
+        if (!globalSeenQ.has(qKey)) {
+          globalSeenQ.add(qKey);
+          topicItems.push(s);
+        }
+      }
+    }
+
+    // 3) Completar hasta 20 con candidatos objetivos y diversos de source-bank.json (0 Respuesta modelo)
+    const remaining = REACTIVOS_PER_TOPIC - topicItems.length;
+    if (remaining > 0) {
+      const picked = selectDiverseCandidates(
+        ref, candidateBlocks, fallbackPool, usedIds, globalSeenQ, isMath, remaining, combinedTopicAnswers, subTplAnswerMap
+      );
+      for (const raw of picked) {
+        const meta = makeMeta(topicItems.length);
+        const built = convertSourceCandidate(
+          raw, meta, raw.tplAnswers, raw.blockAnswers, combinedTopicAnswers, isMath, deterministicHash(`${ref}|${raw.uid}`)
+        );
+        if (built) topicItems.push(built);
+      }
+    }
+
+    // 4) Si aún faltan en Matemáticas, completar con más variantes aplicadas sintetizadas
+    if (isMath && topicItems.length < REACTIVOS_PER_TOPIC) {
+      const need = REACTIVOS_PER_TOPIC - topicItems.length;
+      const extra = synthesizeMathItems(ref, need + 4, offset => makeMeta(topicItems.length + offset + 20));
+      for (const s of extra) {
+        if (topicItems.length >= REACTIVOS_PER_TOPIC) break;
+        const qKey = normKey(s.question);
+        if (!globalSeenQ.has(qKey)) { globalSeenQ.add(qKey); topicItems.push(s); }
+      }
+    }
+
+    if (topicItems.length !== REACTIVOS_PER_TOPIC) {
+      throw new Error(`Tema ${ref} (${topicTitle}) generó ${topicItems.length} reactivos en lugar de ${REACTIVOS_PER_TOPIC}`);
+    }
+
+    const finalTopicItems = topicItems.map((it, idx) => {
+      const code = `T${ref.replace(/\./g, '_')}_${String(idx + 1).padStart(2, '0')}`;
+      return { ...it, id: code, code, level: (idx % 4) + 1 };
+    });
+
+    for (const it of finalTopicItems) {
+      if (FORBIDDEN_RE.test(JSON.stringify(it))) throw new Error(`Patrón prohibido detectado en ${it.id} (${ref})`);
+      pkg.items.push(it);
+      allItems.push(it);
+    }
+    pkg.topics.push({ ref, title: topicTitle, count: finalTopicItems.length });
   }
 
-  return { version, totalTopics: allTopics.length, reactivosPerTopic: REACTIVOS_PER_TOPIC, totalReactivos: allItems.length, packages, items: allItems };
+  return {
+    version, totalTopics: source.curriculum.length, reactivosPerTopic: REACTIVOS_PER_TOPIC,
+    totalReactivos: allItems.length,
+    packages: [...pkgsMap.values()].map(p => ({ ...p, count: p.items.length })),
+    items: allItems,
+  };
 }
 
-module.exports = { buildTemarioWebBank, TEMARIO_PACKAGES, REACTIVOS_PER_TOPIC };
+module.exports = { TEMARIO_PACKAGES, REACTIVOS_PER_TOPIC, buildTemarioWebBank };

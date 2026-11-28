@@ -106,9 +106,11 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   // Verify finish() grades by general group (Etapa › Materia) and lists wrong items
   demo.selectSubjectGroup('DEMO180');
   const firstItem = demo.sessionItems.value[0];
-  if (firstItem.tipo === 7) demo.setAnswer(firstItem.id, { text: String(firstItem.numericValue) });
+  if (firstItem.tipo === 7) demo.setAnswer(firstItem.id, { text: String(firstItem.numericValue ?? firstItem.expectedText) });
   else if (firstItem.tipo === 4) demo.setAnswer(firstItem.id, { optionId: firstItem.options.find(o => o.isCorrect).id });
   else if (firstItem.tipo === 5) demo.setAnswer(firstItem.id, { map: Object.fromEntries(firstItem.statements.map(s => [s.id, s.category])) });
+  else if (firstItem.tipo === 6) demo.setAnswer(firstItem.id, { seq: firstItem.sentences.map(s => s.id) });
+  else if (firstItem.tipo === 12) demo.setAnswer(firstItem.id, { rows: Object.fromEntries(firstItem.rows.map(r => [r.key, r.expected])) });
   demo.finish();
   assert.equal(demo.hasFinished.value, true);
   assert.equal(demo.resultsSummary.value.totalCorrect, 1);
@@ -195,9 +197,26 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   assert.equal(utils.gradeDemoItem(t4, { optionId: wrongOpt.id }), false);
 
   const rightMap = Object.fromEntries(t5.statements.map(s => [s.id, s.category]));
-  const wrongMap = Object.fromEntries(t5.statements.map(s => [s.id, s.category === 'correcta' ? 'incorrecta' : 'correcta']));
+  const catIds = t5.categories.map(c => c.id);
+  const wrongMap = Object.fromEntries(t5.statements.map(s => [s.id, s.category === catIds[0] ? catIds[1] : catIds[0]]));
   assert.equal(utils.gradeDemoItem(t5, { map: rightMap }), true);
   assert.equal(utils.gradeDemoItem(t5, { map: wrongMap }), false);
+
+  // Temario quality guards: 0 "Respuesta modelo", 0 fake cards, 0 exact dupes, tipo 6 & tipo 12 grading
+  const forbiddenRe = /respuesta\s*modelo|conclusi[oó]n\s+incompatible|dato\s+incongruente|no\s+corresponde\s+al\s+reactivo|representa\s+la\s+respuesta/i;
+  assert.equal(temarioItems.filter(i => forbiddenRe.test(JSON.stringify(i))).length, 0, 'No temario item may contain Respuesta modelo or fake filler');
+  assert.equal(temarioItems.filter(i => i.tipo === 4 && /^(?:s[ií]|no)(?:\s*$|[.,;:!?])/i.test(i.correctAnswer)).length, 0, 'No tipo 4 may have trivial Sí/No correctAnswer');
+  assert.equal(new Set(temarioItems.map(i => i.question.toLowerCase().replace(/\s+/g, ' ').trim())).size, 2520, 'All 2,520 temario questions must be unique');
+
+  const t6 = temarioItems.find(i => i.tipo === 6);
+  assert.ok(t6 && t6.sentences.length >= 3, 'Temario must include ordering (tipo 6) items');
+  assert.equal(utils.gradeDemoItem(t6, { seq: t6.sentences.map(s => s.id) }), true);
+  assert.equal(utils.gradeDemoItem(t6, { seq: [...t6.sentences.map(s => s.id)].reverse() }), false);
+
+  const t12 = temarioItems.find(i => i.tipo === 12);
+  assert.ok(t12 && t12.rows.length >= 3, 'Temario must include matching (tipo 12) items');
+  assert.equal(utils.gradeDemoItem(t12, { rows: Object.fromEntries(t12.rows.map(r => [r.key, r.expected])) }), true);
+  assert.equal(utils.gradeDemoItem(t12, { rows: {} }), false);
 });
 
 test('App.vue switches cleanly between classic (11,300) and DemoExcoba replica modes with persistence', () => {
