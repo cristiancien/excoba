@@ -371,7 +371,7 @@ function pickPlausibleDistractors(correctAns, sameTemplateAnswers, sameBlockAnsw
 
 // --- Constructores estandarizados de reactivos del temario (tipos 4, 5, 6, 7, 12) ---
 function makeBase(meta) {
-  return {
+  const out = {
     id: meta.id, code: meta.code, packageId: meta.packageId, stage: meta.stage,
     subject: meta.subject, topicRef: meta.topicRef, topicTitle: meta.topicTitle,
     sourceCode: meta.sourceCode || meta.id, level: meta.level || 2,
@@ -380,6 +380,9 @@ function makeBase(meta) {
     question: cleanText(meta.question), explanation: cleanText(meta.explanation || ''),
     isOriginal: false,
   };
+  if (meta.canvasSpec) out.canvasSpec = meta.canvasSpec;
+  if (meta.figureSvg) out.figureSvg = meta.figureSvg;
+  return out;
 }
 
 function mkTipo4(meta, correctText, distractors, seed) {

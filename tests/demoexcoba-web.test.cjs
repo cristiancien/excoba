@@ -202,11 +202,19 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   assert.equal(utils.gradeDemoItem(t5, { map: rightMap }), true);
   assert.equal(utils.gradeDemoItem(t5, { map: wrongMap }), false);
 
-  // Temario quality guards: 0 "Respuesta modelo", 0 fake cards, 0 exact dupes, tipo 6 & tipo 12 grading
+  // Temario quality guards: 0 "Respuesta modelo", 0 fake cards, 0 exact dupes, visual support, tipo 6 & 12
   const forbiddenRe = /respuesta\s*modelo|conclusi[oó]n\s+incompatible|dato\s+incongruente|no\s+corresponde\s+al\s+reactivo|representa\s+la\s+respuesta/i;
   assert.equal(temarioItems.filter(i => forbiddenRe.test(JSON.stringify(i))).length, 0, 'No temario item may contain Respuesta modelo or fake filler');
   assert.equal(temarioItems.filter(i => i.tipo === 4 && /^(?:s[ií]|no)(?:\s*$|[.,;:!?])/i.test(i.correctAnswer)).length, 0, 'No tipo 4 may have trivial Sí/No correctAnswer');
   assert.equal(new Set(temarioItems.map(i => i.question.toLowerCase().replace(/\s+/g, ' ').trim())).size, 2520, 'All 2,520 temario questions must be unique');
+  assert.equal(temarioItems.filter(i => /villa luna|ordena: cierre|gr[aá]fica b:/i.test(i.question)).length, 0, 'Banned robotic templates must be absent');
+  const visualTemario = temarioItems.filter(i => i.canvasSpec || i.figureSvg);
+  assert.ok(visualTemario.length >= 200, 'Temario must include >= 200 visual-support items across Math/Physics/Geo/History');
+  const drawers = require('../composables/demoCanvasDrawers.js');
+  const builtinKinds = new Set(['bar-chart', 'line-graph', 'coord-plane', 'parabola-plot']);
+  for (const v of visualTemario) {
+    if (v.canvasSpec) assert.ok(builtinKinds.has(v.canvasSpec.kind) || typeof drawers[v.canvasSpec.kind] === 'function', `Unknown canvasSpec kind: ${v.canvasSpec.kind}`);
+  }
 
   const t6 = temarioItems.find(i => i.tipo === 6);
   assert.ok(t6 && t6.sentences.length >= 3, 'Temario must include ordering (tipo 6) items');

@@ -15,7 +15,16 @@ const { getSpanishOriginals } = require('./demoexcoba-spanish-bank.cjs');
 const { getLenguajeOriginals } = require('./demoexcoba-lenguaje-bank.cjs');
 const { getSciencesOriginals } = require('./demoexcoba-sciences-bank.cjs');
 const { getSocialsOriginals } = require('./demoexcoba-socials-bank.cjs');
+const { getExtraOriginals } = require('./demoexcoba-extra-originals.cjs');
 const { synthesizeMathItems } = require('./demoexcoba-math-synth.cjs');
+const { attachTemarioVisual } = require('./demoexcoba-temario-visuals.cjs');
+const {
+  isCleanSourceCandidate,
+  polishQuestionText,
+  tryBuildBespokeTipo4,
+  hasKeywordGiveaway,
+  cleanMathAnswerAndUnit,
+} = require('./demoexcoba-source-cleaner.cjs');
 
 const TEMARIO_PACKAGES = Object.freeze([
   { id: 170, prefix: '1.1', stage: 'EDUCACIÓN PRIMARIA', subject: 'Español', careerCode: 'TEM170PRI01', careerName: 'TEMARIO EXCOBA - PRIMARIA ESPAÑOL (200)' },
@@ -38,13 +47,19 @@ function getDomainOriginals(topicRef) {
     ...getLenguajeOriginals(topicRef),
     ...getSciencesOriginals(topicRef),
     ...getSocialsOriginals(topicRef),
+    ...getExtraOriginals(topicRef),
   ];
 }
 
 // Convierte un reactivo desde un candidato objetivo de source-bank.json (tipo 7 para matemáticas, tipo 4 para otras áreas)
 function convertSourceCandidate(raw, meta, sameTemplateAnswers, sameBlockAnswers, sameTopicAnswers, isMath, seed) {
-  if (!isObjectiveCandidate(raw, isMath)) return null;
-  const q = cleanText(raw.q);
+  if (!isObjectiveCandidate(raw, isMath) || !isCleanSourceCandidate(raw, isMath)) return null;
+  // Intentar constructor a medida (homófonos, orden alfabético, grafías) antes del flujo general
+  if (!isMath) {
+    const bespoke = tryBuildBespokeTipo4(raw, meta, seed);
+    if (bespoke) return bespoke;
+  }
+  const q = polishQuestionText(raw.q);
   const a = cleanText(raw.a);
   const work = cleanText(raw.work);
   const stim = cleanText(raw.intro);
@@ -58,12 +73,15 @@ function convertSourceCandidate(raw, meta, sameTemplateAnswers, sameBlockAnswers
     const numOk = scalar && Number.isFinite(scalar.n / scalar.d) && Math.abs(scalar.n / scalar.d) < 1e9
       ? Math.round((scalar.n / scalar.d) * 10000) / 10000 : null;
     const tol = numOk !== null ? (Number.isInteger(numOk) ? 0.01 : 0.05) : 0.01;
-    return mkTipo7(itemMeta, stripLatex(a), numOk, tol, scalar?.unit || '');
+    const cleaned = cleanMathAnswerAndUnit(a, scalar?.unit || '');
+    return mkTipo7(itemMeta, cleaned.expectedText, numOk, tol, cleaned.unit);
   }
-  // No-matemáticas: solo aceptar si obtenemos 3 distractores plausibles y 100% homogéneos
+  // No-matemáticas: solo aceptar si obtenemos 3 distractores plausibles y sin pista léxica obvia
   const distractors = pickPlausibleDistractors(a, sameTemplateAnswers, sameBlockAnswers, sameTopicAnswers, seed);
   if (distractors.length < 3) return null;
-  return mkTipo4(itemMeta, a, distractors, seed);
+  const built = mkTipo4(itemMeta, a, distractors, seed);
+  if (hasKeywordGiveaway(built.question, built.options)) return null;
+  return built;
 }
 
 // Selecciona candidatos objetivos con estricta diversidad de plantilla y 0 duplicados globales
@@ -99,15 +117,21 @@ function selectDiverseCandidates(ref, candidateBlocks, fallbackPool, usedIds, gl
       if (chosen.length >= needed) break;
       if (localIds.has(cand.uid)) continue;
       if (!allowReusedAcrossTopics && usedIds.has(cand.uid)) continue;
-      const qKey = normKey(cand.q);
+      if (!isCleanSourceCandidate(cand, isMath)) continue;
+      const qPolished = polishQuestionText(cand.q);
+      const qKey = normKey(qPolished);
       if (globalSeenQ.has(qKey)) continue;
       const curFp = fpCount.get(cand.fp) || 0;
       if (curFp >= maxPerFp) continue;
       if (!isMath) {
-        const probeDists = pickPlausibleDistractors(
-          cand.a, cand.tplAnswers, cand.blockAnswers, topicAnswers, deterministicHash(`${ref}|${cand.uid}`)
-        );
-        if (probeDists.length < 3) continue;
+        const probeSeed = deterministicHash(`${ref}|${cand.uid}`);
+        const bespoke = tryBuildBespokeTipo4(cand, { id: 'p', code: 'p', packageId: 0, stage: '', subject: '', topicRef: ref, topicTitle: '' }, probeSeed);
+        if (!bespoke) {
+          const probeDists = pickPlausibleDistractors(cand.a, cand.tplAnswers, cand.blockAnswers, topicAnswers, probeSeed);
+          if (probeDists.length < 3) continue;
+          const probeItem = mkTipo4({ id: 'p', code: 'p', packageId: 0, stage: '', subject: '', topicRef: ref, topicTitle: '', question: qPolished }, cand.a, probeDists, probeSeed);
+          if (hasKeywordGiveaway(probeItem.question, probeItem.options)) continue;
+        }
       }
       chosen.push(cand);
       localIds.add(cand.uid);
@@ -272,7 +296,7 @@ function buildTemarioWebBank(sourcePath = path.join(__dirname, '..', '..', 'data
 
     const finalTopicItems = topicItems.map((it, idx) => {
       const code = `T${ref.replace(/\./g, '_')}_${String(idx + 1).padStart(2, '0')}`;
-      return { ...it, id: code, code, level: (idx % 4) + 1 };
+      return attachTemarioVisual({ ...it, id: code, code, level: (idx % 4) + 1 });
     });
 
     for (const it of finalTopicItems) {

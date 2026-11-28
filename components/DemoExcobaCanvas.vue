@@ -24,6 +24,13 @@ function drawSpec(canvas, spec) {
   ctx.textAlign = 'center';
   ctx.fillText(spec.title || '', W / 2, 20);
 
+  // Delegar diagramas modulares (geometría, cónicas, física, geografía, historia)
+  const extraDrawer = window.DEMO_CANVAS_DRAWERS?.[spec.kind];
+  if (typeof extraDrawer === 'function') {
+    extraDrawer(ctx, W, H, spec);
+    return;
+  }
+
   if (spec.kind === 'bar-chart') {
     const bars = spec.bars || [];
     const maxVal = Math.max(10, ...bars.map(b => b.value)) * 1.15;
