@@ -246,3 +246,35 @@ test('App.vue switches cleanly between classic (11,300) and DemoExcoba replica m
   assert.equal(state.uiMode.value, 'classic');
   assert.equal(storage.getItem('excoba_ui_mode_v1'), 'classic');
 });
+
+test('useTheme and useDemoExcoba persist theme and exact session progress across reloads and version updates', () => {
+  const storage = memoryStorage();
+  const env1 = loadDemoEnv(storage);
+  const theme1 = env1.ctx.useTheme();
+  assert.equal(theme1.isDarkMode.value, false);
+  theme1.toggleTheme();
+  assert.equal(theme1.isDarkMode.value, true);
+  assert.equal(storage.getItem('excoba_theme_v1'), 'dark');
+
+  const demo1 = env1.ctx.useDemoExcoba();
+  demo1.selectSubjectGroup('Matemáticas', '2.2.3');
+  demo1.goTo(7);
+  const activeItem = demo1.currentItem.value;
+  demo1.setAnswer(activeItem.id, { text: '42' });
+  demo1.elapsedSeconds.value = 325;
+  demo1.persistSession();
+
+  // Simulate page reload after a pushed update (different dataset version, same localStorage)
+  const env2 = loadDemoEnv(storage);
+  const theme2 = env2.ctx.useTheme();
+  assert.equal(theme2.isDarkMode.value, true, 'Theme must persist across reload');
+
+  const updatedDataset = { ...env2.ctx.EXCOBA_DEMO_TEMARIO, version: 'web-demoexcoba-v99-pushed' };
+  const demo2 = env2.ctx.useDemoExcoba(updatedDataset);
+  assert.equal(demo2.selectedSubjectKey.value, 'Matemáticas');
+  assert.equal(demo2.selectedTopicRef.value, '2.2.3');
+  assert.equal(demo2.currentIndex.value, 7);
+  assert.equal(demo2.currentItem.value.id, activeItem.id);
+  assert.deepEqual(demo2.answers.value[activeItem.id], { text: '42' });
+  assert.equal(demo2.elapsedSeconds.value, 325);
+});

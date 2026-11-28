@@ -379,8 +379,20 @@ export default {
       else if (k === 'v') { ev.preventDefault(); showItemReview.value = !showItemReview.value; }
     };
 
-    onMounted(() => { demo.startClock(); window.addEventListener('keydown', onGlobalKey); });
-    onUnmounted(() => { demo.stopClock(); window.removeEventListener('keydown', onGlobalKey); });
+    const flushProgress = () => demo.persistSession?.();
+    onMounted(() => {
+      if (!demo.hasFinished) demo.startClock();
+      nextTick(() => scrollActiveIntoGrid());
+      window.addEventListener('keydown', onGlobalKey);
+      window.addEventListener('pagehide', flushProgress);
+      window.addEventListener('beforeunload', flushProgress);
+    });
+    onUnmounted(() => {
+      demo.stopClock();
+      window.removeEventListener('keydown', onGlobalKey);
+      window.removeEventListener('pagehide', flushProgress);
+      window.removeEventListener('beforeunload', flushProgress);
+    });
 
     return {
       demo, item, shortStageLabel, hasNumericFormatHint, clockTooltip,

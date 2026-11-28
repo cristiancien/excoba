@@ -244,15 +244,42 @@
     return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
   }
 
+  const DEMO_STORAGE_KEY = 'excoba_demo_session_v1';
+
+  function readDemoStorage(storage) {
+    try {
+      const raw = storage?.getItem?.(DEMO_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  function writeDemoStorage(storage, payload) {
+    try { storage?.setItem?.(DEMO_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+  }
+
+  function restoreDemo180(savedIds, packages, allItems, byId) {
+    if (!Array.isArray(savedIds) || savedIds.length < 20) return buildRandomDemo180(packages, allItems, 20);
+    const resolved = savedIds.map(id => byId.get(String(id))).filter(Boolean);
+    return resolved.length >= Math.floor(savedIds.length * 0.9)
+      ? resolved
+      : buildRandomDemo180(packages, allItems, 20);
+  }
+
   root.useDemoExcoba = (datasetOverride = null) => {
     const { ref, computed } = root.Vue;
+    let storage = null;
+    try { storage = root.localStorage || null; } catch (_) { storage = null; }
     const raw = datasetOverride || root.EXCOBA_DEMO_TEMARIO || {
       version: 'empty', totalTopics: 0, reactivosPerTopic: 20, totalReactivos: 0, originalCount: 0, packages: [], items: [],
     };
     const packages = raw.packages || [];
     const allItems = raw.items || [];
+    const byId = new Map(allItems.map(it => [String(it.id), it]));
+    const saved = readDemoStorage(storage);
 
-    const demo180Items = ref(buildRandomDemo180(packages, allItems, 20));
+    const demo180Items = ref(restoreDemo180(saved?.demo180Ids, packages, allItems, byId));
     const demo180Topics = () => packages.filter(p => !p.isOriginal).map(p => ({
       ref: String(p.id),
       prefix: p.prefix,
@@ -275,15 +302,26 @@
     }).filter(g => g.count > 0);
 
     const firstPkg = packages[0] || null;
-    const selectedSubjectKey = ref(subjectGroups[0]?.key ?? 'DEMO180');
-    const selectedPackageId = ref(firstPkg?.id ?? null);
-    const selectedTopicRef = ref('');
-    const selectionMode = ref('subject'); // 'subject' | 'package'
-    const currentIndex = ref(0);
-    const answers = ref({});
-    const showResults = ref(false);
-    const hasFinished = ref(false);
-    const elapsedSeconds = ref(0);
+    const validGroupKey = saved?.selectedSubjectKey && subjectGroups.some(g => g.key === saved.selectedSubjectKey)
+      ? saved.selectedSubjectKey : (subjectGroups[0]?.key ?? 'DEMO180');
+    const validPkgId = saved?.selectedPackageId && packages.some(p => p.id === Number(saved.selectedPackageId))
+      ? Number(saved.selectedPackageId) : (firstPkg?.id ?? null);
+    const savedAnswers = {};
+    if (saved?.answers && typeof saved.answers === 'object') {
+      for (const [k, v] of Object.entries(saved.answers)) {
+        if (byId.has(String(k)) && v && typeof v === 'object') savedAnswers[k] = v;
+      }
+    }
+
+    const selectedSubjectKey = ref(validGroupKey);
+    const selectedPackageId = ref(validPkgId);
+    const selectedTopicRef = ref(typeof saved?.selectedTopicRef === 'string' ? saved.selectedTopicRef : '');
+    const selectionMode = ref(saved?.selectionMode === 'package' ? 'package' : 'subject');
+    const currentIndex = ref(Math.max(0, Number.isInteger(saved?.currentIndex) ? saved.currentIndex : 0));
+    const answers = ref(savedAnswers);
+    const showResults = ref(Boolean(saved?.showResults));
+    const hasFinished = ref(Boolean(saved?.hasFinished));
+    const elapsedSeconds = ref(Math.max(0, Number.isFinite(Number(saved?.elapsedSeconds)) ? Math.floor(Number(saved.elapsedSeconds)) : 0));
     let intervalId = null;
 
     const activeSubjectGroup = computed(() => subjectGroups.find(g => g.key === selectedSubjectKey.value) || subjectGroups[0] || null);
@@ -361,12 +399,40 @@
       return activeSubjectGroup.value?.label || 'EXCOBA';
     });
 
+    // Ajustar índice restaurado al tamaño real de la sesión (sin perder progreso si cambia una actualización)
+    if (sessionItems.value.length && currentIndex.value >= sessionItems.value.length) {
+      currentIndex.value = sessionItems.value.length - 1;
+    } else if (!sessionItems.value.length && selectedTopicRef.value) {
+      selectedTopicRef.value = '';
+      currentIndex.value = 0;
+    }
+
+    function persistSession() {
+      writeDemoStorage(storage, {
+        schema: 1,
+        selectionMode: selectionMode.value,
+        selectedSubjectKey: selectedSubjectKey.value,
+        selectedPackageId: selectedPackageId.value,
+        selectedTopicRef: selectedTopicRef.value,
+        demo180Ids: demo180Items.value.map(it => it.id),
+        currentIndex: currentIndex.value,
+        answers: answers.value,
+        elapsedSeconds: elapsedSeconds.value,
+        hasFinished: hasFinished.value,
+        showResults: showResults.value,
+      });
+    }
+
     function startClock() {
       if (intervalId) return;
-      intervalId = setInterval(() => { elapsedSeconds.value += 1; }, 1000);
+      intervalId = setInterval(() => {
+        elapsedSeconds.value += 1;
+        if (elapsedSeconds.value % 5 === 0) persistSession();
+      }, 1000);
     }
     function stopClock() {
       if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      persistSession();
     }
     function resetSessionState() {
       currentIndex.value = 0;
@@ -374,6 +440,7 @@
       showResults.value = false;
       hasFinished.value = false;
       elapsedSeconds.value = 0;
+      persistSession();
     }
     function regenerateDemo180() {
       demo180Items.value = buildRandomDemo180(packages, allItems, 20);
@@ -408,11 +475,15 @@
     }
     function setAnswer(itemId, value) {
       answers.value = { ...answers.value, [itemId]: value };
+      persistSession();
     }
     function goTo(index) {
-      if (index >= 0 && index < sessionItems.value.length) currentIndex.value = index;
+      if (index >= 0 && index < sessionItems.value.length) {
+        currentIndex.value = index;
+        persistSession();
+      }
     }
-    function finish() { stopClock(); hasFinished.value = true; showResults.value = true; }
+    function finish() { stopClock(); hasFinished.value = true; showResults.value = true; persistSession(); }
 
     function formatStageLabel(stage) {
       const s = String(stage || '').trim();
@@ -472,7 +543,7 @@
       startClock, stopClock, selectSubjectGroup, regenerateDemo180, selectPackage, selectTopic, setAnswer, goTo,
       prev: () => goTo(currentIndex.value - 1),
       next: () => goTo(currentIndex.value + 1),
-      finish, resetSessionState,
+      finish, resetSessionState, persistSession,
       isAnswered: it => isDemoItemAnswered(it, answers.value[it.id]),
       isCorrect: it => gradeDemoItem(it, answers.value[it.id]),
       userAnswerText: it => formatAnswerPreview(it, answers.value[it.id]),
