@@ -68,7 +68,7 @@
 
     <!-- Escenario principal + panel escrolleable de reactivos -->
     <main class="demo-workspace">
-      <section class="demo-stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+      <section ref="stageRef" class="demo-stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
         <template v-if="demo.showResults">
           <div class="demo-stage-head">
             <h2 class="demo-subject">Calificación · {{ demo.activeTitle }}</h2>
@@ -145,6 +145,7 @@
           </div>
 
           <DemoExcobaStage
+            :key="item.id"
             :item="item"
             :answer="demo.answers[item.id]"
             :keyboard-disabled="Boolean(activeModal) || calcOpen"
@@ -243,6 +244,7 @@ export default {
     const showItemReview = ref(false);
     const onlyWrongMode = ref(false);
     const gridRef = ref(null);
+    const stageRef = ref(null);
     const item = computed(() => demo.currentItem);
 
     const shortStageLabel = computed(() => {
@@ -278,10 +280,24 @@ export default {
       return pos + d >= 0 && pos + d < list.length;
     };
 
-    watch(() => demo.currentIndex, () => {
+    const scrollActiveIntoGrid = () => {
+      const grid = gridRef.value;
+      const curBtn = grid?.querySelector?.('.demo-gbtn.cur');
+      if (!grid || !curBtn) return;
+      if (grid.scrollWidth > grid.clientWidth + 2) {
+        const targetLeft = Math.max(0, curBtn.offsetLeft - (grid.clientWidth - curBtn.offsetWidth) / 2);
+        grid.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      }
+      if (grid.scrollHeight > grid.clientHeight + 2) {
+        const targetTop = Math.max(0, curBtn.offsetTop - (grid.clientHeight - curBtn.offsetHeight) / 2);
+        grid.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
+    };
+
+    watch(() => [demo.currentIndex, demo.sessionItems.length], () => {
       nextTick(() => {
-        const curBtn = gridRef.value?.querySelector?.('.demo-gbtn.cur');
-        curBtn?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+        scrollActiveIntoGrid();
+        if (stageRef.value && stageRef.value.scrollTop > 0) stageRef.value.scrollTop = 0;
       });
     });
 
@@ -368,7 +384,7 @@ export default {
 
     return {
       demo, item, shortStageLabel, hasNumericFormatHint, clockTooltip,
-      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, onlyWrongMode, gridRef, visibleGridItems,
+      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, onlyWrongMode, gridRef, stageRef, visibleGridItems,
       canStep, toggleModal, onSubjectChange, onReshuffleDemo, onTopicChange, restartBlock, openGradedItem,
       reviewWrongOnly, reviewFullGraded, toggleWrongFilter, step, jump, onTouchStart, onTouchEnd,
     };
@@ -428,9 +444,11 @@ export default {
 .demo-nav-num{font-weight:700;font-size:12px;color:#fff}
 .demo-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex:1;min-height:0;overflow-y:auto;align-content:start;padding-right:2px}
 .demo-gbtn{background:#262d3a;color:#d1d5db;border:1px solid #414b5e;border-radius:3px;padding:4px 0;font-size:10.5px;font-weight:700;cursor:pointer}
-.demo-gbtn.cur{border-color:#ffc12b;color:#ffc12b;box-shadow:inset 0 0 0 1px #ffc12b}
 .demo-gbtn.ans,.demo-gbtn.ok{background:#0e4f43;border-color:#00d8b3;color:#fff}
 .demo-gbtn.bad{background:#5c161b;border-color:#f87171;color:#fecaca}
+.demo-gbtn.cur{border-color:#ffc12b;color:#ffc12b;background:#2f260c;box-shadow:inset 0 0 0 1px #ffc12b}
+.demo-gbtn.ans.cur,.demo-gbtn.ok.cur{background:#0f5c4e;border-color:#ffc12b;color:#ffc12b;box-shadow:inset 0 0 0 1.5px #ffc12b}
+.demo-gbtn.bad.cur{background:#6b1a20;border-color:#ffc12b;color:#ffc12b;box-shadow:inset 0 0 0 1.5px #ffc12b}
 .demo-status-line{font-size:10.5px;color:#9ca3af;text-align:center;flex-shrink:0}
 .demo-head-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .demo-mini-btn{background:#1f2735;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:3px 7px;font-size:11px;font-weight:700;cursor:pointer}
@@ -463,8 +481,8 @@ export default {
   .demo-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:8px;padding:7px}
   .demo-stage{padding:12px;gap:10px;overflow-y:visible}
   .demo-sidebar{height:auto;padding:8px;gap:6px;width:100%;max-width:100%;overflow:hidden}
-  .demo-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:minmax(36px,auto);overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;gap:5px;max-height:none;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
-  .demo-gbtn{min-width:36px;padding:6px 6px;font-size:11.5px;scroll-snap-align:start}
+  .demo-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:minmax(36px,auto);overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;gap:5px;max-height:none;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+  .demo-gbtn{min-width:36px;padding:6px 6px;font-size:11.5px}
 }
 @media(max-width:520px){
   .demo-mbtn{padding:5px 7px;font-size:11px}

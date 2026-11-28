@@ -64,10 +64,10 @@ const SPANISH_SPECS = {
       ...m,
       question: '¿Qué tiempo verbal se emplea preferentemente en el recuento histórico para describir costumbres o contextos prolongados del pasado?',
       explanation: 'El copretérito (terminaciones -aba / -ía) describe situaciones habituales o en desarrollo en el pasado.',
-    }, 'Copretérito (ej. «comerciaban», «recorrían»).', [
-      'Pretérito perfecto simple (ej. «fundó», «firmó»).',
-      'Futuro simple (ej. «construirán», «viajarán»).',
-      'Imperativo (ej. «registren», «observen»).',
+    }, 'Copretérito', [
+      'Pretérito perfecto simple',
+      'Antepresente',
+      'Pospretérito',
     ], s),
     (m, s) => mkTipo4({
       ...m,
@@ -107,9 +107,9 @@ const SPANISH_SPECS = {
       question: '¿Qué diferencia fundamental distingue a un reportaje de una nota informativa breve?',
       explanation: 'El reportaje profundiza causas, antecedentes y testimonios; la nota solo resume el hecho inmediato.',
     }, 'Investiga antecedentes, contexto y múltiples fuentes con mayor extensión.', [
-      'Se publica únicamente en libros de historia y nunca en prensa.',
-      'Prescinde de datos verificables para centrarse en la ficción.',
-      'Responde solo una pregunta y evita entrevistas con testigos.',
+      'Se limita a narrar el hecho más reciente sin consultar antecedentes ni testigos.',
+      'Expone la opinión editorial del medio sin apoyarse en datos documentados.',
+      'Presenta únicamente una transcripción literal de preguntas y respuestas.',
     ], s),
     (m, s) => mkTipo12({ ...m, question: 'Relaciona cada elemento del reportaje con la función que desempeña.' }, [
       ['Entrada o lead', 'Atrapa la atención y presenta el enfoque del tema', ['Atrapa la atención y presenta el enfoque del tema', 'Divide el texto en ejes temáticos claros', 'Aporta la procedencia documental de los datos', 'Resume la postura personal del editor']],
@@ -355,10 +355,10 @@ const SPANISH_SPECS = {
       stimulus: '«Caminé despacio por el pasillo sabiendo que detrás de aquella puerta no hallaría una respuesta fácil, aunque mis compañeros creían lo contrario.»',
       question: '¿Qué tipo de narrador relata el fragmento?',
       explanation: 'El relato en primera persona desde la experiencia del personaje central es narrador protagonista.',
-    }, 'Narrador protagonista (primera persona).', [
-      'Narrador omnisciente (tercera persona).',
-      'Narrador testigo externo (tercera persona).',
-      'Narrador en segunda persona epistolar.',
+    }, 'Narrador protagonista', [
+      'Narrador omnisciente',
+      'Narrador testigo',
+      'Narrador equisciente',
     ], s),
     (m, s) => mkTipo4({
       ...m,

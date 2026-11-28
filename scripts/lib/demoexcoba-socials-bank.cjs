@@ -104,9 +104,9 @@ const SOCIALS_SPECS = {
       question: '¿Por qué las fronteras políticas suelen generar dinámicas culturales híbridas en lugar de aislamientos absolutos?',
       explanation: 'El intercambio comercial, laboral, lingüístico y familiar entre regiones vecinas produce síntesis culturales.',
     }, 'Porque los flujos cotidianos de comercio, migración e idioma entrelazan tradiciones de ambos lados.', [
-      'Porque los tratados internacionales prohíben conservar idiomas locales en zonas fronterizas.',
-      'Porque las fronteras políticas coinciden siempre con desiertos deshabitados.',
-      'Porque la globalización ha eliminado por completo la soberanía territorial de los Estados.',
+      'Porque los acuerdos bilaterales unifican las leyes y sustituyen los idiomas locales.',
+      'Porque las fronteras políticas coinciden casi siempre con barreras físicas despobladas.',
+      'Porque la globalización ha sustituido la soberanía territorial por regiones culturales homogéneas.',
     ], s),
   ],
 

@@ -24,10 +24,10 @@ const LENGUAJE_SPECS = {
       ...m,
       question: 'En el circuito de la comunicación, si una interferencia de audio impide oír la conferencia por videollamada, ¿qué elemento se ve afectado directamente?',
       explanation: 'El canal es el medio físico o tecnológico por el que viaja el mensaje; la falla es ruido en el canal.',
-    }, 'El canal (por presencia de ruido técnico).', [
-      'El referente temático de la conferencia.',
-      'El código sintáctico del idioma español.',
-      'La intención comunicativa del emisor.',
+    }, 'El canal', [
+      'El referente',
+      'El código',
+      'El contexto',
     ], s),
   ],
 
@@ -87,7 +87,7 @@ const LENGUAJE_SPECS = {
     (m, s) => mkTipo5({ ...m, question: 'Clasifica cada texto personal según pertenezca al ámbito histórico-intimista o al ámbito familiar-cotidiano.' }, [['hist', 'Histórico / reflexivo'], ['fam', 'Familiar / cotidiano']], [
       ['Autobiografía', 'hist'], ['Carta familiar', 'fam'], ['Diario de memorias', 'hist'], ['Mensaje de felicitación', 'fam'],
     ], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a una autobiografía de una biografía?' }, 'En la autobiografía coinciden autor, narrador y protagonista en primera persona.', ['La autobiografía prescinde de fechas y lugares reales.', 'La biografía siempre se redacta en verso rimado.', 'La autobiografía solo puede escribirse después de fallecer el personaje.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a una autobiografía de una biografía?' }, 'En la autobiografía coinciden autor, narrador y protagonista en primera persona.', ['La autobiografía prescinde de fechas y sucesos cronológicos verificables.', 'La biografía exige obligarse a un narrador en primera persona del plural.', 'La autobiografía relata hechos históricos sin incluir la perspectiva personal.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué rasgo distingue a una bitácora escolar de un diario íntimo personal?' }, 'La bitácora registra sistemáticamente avances, observaciones y fechas de un proyecto.', ['La bitácora evita fechas y prioriza metáforas líricas.', 'El diario íntimo debe firmarse ante una autoridad administrativa.', 'La bitácora solo recoge diálogos teatrales en tercera persona.'], s),
   ],
 
@@ -98,7 +98,7 @@ const LENGUAJE_SPECS = {
       ['Ejemplificación', 'Ilustrar una idea abstracta mediante un caso concreto', ['Delimitar con precisión el significado de un concepto', 'Ilustrar una idea abstracta mediante un caso concreto', 'Volver a explicar con otras palabras más sencillas', 'Respaldar un dato con una investigación publicada']],
       ['Reformulación', 'Volver a explicar con otras palabras más sencillas', ['Delimitar con precisión el significado de un concepto', 'Ilustrar una idea abstracta mediante un caso concreto', 'Volver a explicar con otras palabras más sencillas', 'Respaldar un dato con una investigación publicada']],
     ], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Por qué los artículos expositivos prefieren la tercera persona o formas impersonales («se observó», «los datos indican»)?' }, 'Para mantener un tono objetivo centrado en los hechos y no en opiniones personales.', ['Porque prohíben mencionar resultados experimentales.', 'Para imitar la voz íntima de un diario personal.', 'Porque buscan persuadir mediante emociones intensas.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Por qué los artículos expositivos prefieren la tercera persona o formas impersonales («se observó», «los datos indican»)?' }, 'Para mantener un tono objetivo centrado en los hechos y no en opiniones personales.', ['Para omitir las fuentes bibliográficas y resumir la metodología.', 'Para reforzar el estilo intimista propio de un diario o carta personal.', 'Para apelar directamente a las emociones del lector con tono persuasivo.'], s),
   ],
 
   '3.5.1.7': [
@@ -116,7 +116,7 @@ const LENGUAJE_SPECS = {
   ],
 
   '3.5.2.2': [
-    (m, s) => mkTipo4({ ...m, question: '¿Cuál par ejemplifica palabras parónimas (escritura y sonido parecidos, significado distinto)?' }, 'aptitud / actitud', ['banco (asiento) / banco (institución)', 'bello / vello', 'rápido / veloz'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Cuál par ejemplifica palabras parónimas (escritura y sonido parecidos, significado distinto)?' }, 'aptitud / actitud', ['banco / banco', 'bello / vello', 'rápido / veloz'], s),
     (m, s) => mkTipo4({ ...m, question: 'En «El fallo del tribunal fue inapelable», ¿por qué «fallo» es una palabra polisémica?' }, 'Porque una misma palabra reúne varios significados relacionados según el contexto.', ['Porque suena igual que otra de distinta ortografía.', 'Porque proviene de dos prefijos griegos opuestos.', 'Porque solo puede utilizarse como adjetivo calificativo.'], s),
   ],
 
@@ -134,10 +134,10 @@ const LENGUAJE_SPECS = {
       stimulus: '«No escuches el informe económico del doctor Paredes: nunca ha vivido en esta colonia.»',
       question: '¿Qué tipo de falacia comete el enunciado?',
       explanation: 'Descalifica a la persona en lugar de refutar la validez de sus datos (falacia ad hominem).',
-    }, 'Ad hominem (ataque personal en lugar de refutar el argumento).', [
-      'Falsa analogía (comparación entre fenómenos disímiles).',
-      'Ad populum (apelación a la mayoría).',
-      'Petición de principio (razonamiento circular).',
+    }, 'Ad hominem', [
+      'Falsa analogía',
+      'Ad populum',
+      'Petición de principio',
     ], s),
     (m, s) => mkTipo12({ ...m, question: 'Relaciona cada género persuasivo con su rasgo principal.' }, [
       ['Artículo de opinión', 'Presenta la postura argumentada y firmada de un columnista', ['Presenta la postura argumentada y firmada de un columnista', 'Combina imagen y eslogan para incentivar una compra o acción', 'Expresa la línea institucional de un periódico sin firma individual', 'Critica costumbres o figuras públicas mediante humor gráfico']],
@@ -168,7 +168,7 @@ const LENGUAJE_SPECS = {
       ['Tiene finalidad didáctica centrada en vicios y virtudes cotidianas.', 'fab'],
       ['Intervienen héroes legendarios y fuerzas míticas o divinas.', 'epo'],
     ], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Cuál de las siguientes obras pertenece al subgénero de la epopeya clásica?' }, 'La Odisea (atribuida a Homero).', ['El cuervo y el zorro (Esopo).', 'Pedro Páramo (Juan Rulfo).', 'La casa de Bernarda Alba (Federico García Lorca).'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Cuál de las siguientes obras pertenece al subgénero de la epopeya clásica?' }, 'La Odisea', ['El cuervo y el zorro', 'Pedro Páramo', 'La casa de Bernarda Alba'], s),
   ],
 
   '3.5.3.3': [
@@ -185,7 +185,7 @@ const LENGUAJE_SPECS = {
   ],
 
   '3.5.3.5': [
-    (m, s) => mkTipo4({ ...m, question: 'Cuando una novela interrumpe el presente narrativo para relatar un episodio del pasado que explica el conflicto actual, emplea:' }, 'Analepsis (flashback).', ['Prolepsis (anticipación).', 'Elipsis temporal.', 'Monólogo dramático.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'Cuando una novela interrumpe el presente narrativo para relatar un episodio del pasado que explica el conflicto actual, emplea:' }, 'Analepsis', ['Prolepsis', 'Elipsis temporal', 'Digresión'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué caracteriza al narrador omnisciente en la novela tradicional?' }, 'Relata en tercera persona y conoce pensamientos, motivos y pasado de todos los personajes.', ['Solo puede describir lo que observa un personaje secundario desde afuera.', 'Narra únicamente su propia biografía en primera persona del singular.', 'Interviene exclusivamente en las acotaciones entre paréntesis de un guion.'], s),
   ],
 
@@ -204,11 +204,11 @@ const LENGUAJE_SPECS = {
       'Se duplica la última sílaba del verso.',
       'No se modifica el conteo silábico.',
     ], s),
-    (m, s) => mkTipo4({ ...m, question: 'En el género lírico, ¿qué distingue al «objeto lírico» del «hablante lírico»?' }, 'El objeto lírico es el ser, paisaje o idea que inspira el poema; el hablante es la voz poética que lo expresa.', ['El objeto lírico es siempre el autor real y el hablante es el lector.', 'El hablante lírico solo aparece en novelas y el objeto lírico únicamente en teatro.', 'Ambos términos designan exactamente la medida en sílabas de cada estrofa.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Cuándo se clasifica un verso español como de «arte mayor»?' }, 'Cuando posee nueve o más sílabas métricas (como el endecasílabo o el alejandrino).', ['Cuando tiene ocho sílabas métricas o menos.', 'Cuando carece por completo de vocales acentuadas.', 'Cuando se escribe obligatoriamente en prosa sin cortes de línea.'], s),
-    (m, s) => mkTipo4({ ...m, question: 'Si un verso termina en palabra esdrújula (como «música»), ¿cómo se ajusta su cómputo métrico?' }, 'Se resta una sílaba métrica al conteo total.', ['Se suman dos sílabas métricas adicionales.', 'Se divide el verso en dos hemistiquios obligatorios.', 'No se realiza ningún ajuste al conteo.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué caracteriza a la rima asonante frente a la rima consonante?' }, 'Solo coinciden los sonidos vocálicos a partir de la última vocal acentuada de cada verso.', ['Coinciden exactamente tanto vocales como consonantes al final del verso.', 'Se repiten únicamente las consonantes iniciales de cada palabra.', 'No existe ninguna coincidencia fónica entre las terminaciones de los versos.'], s),
-    (m, s) => mkTipo4({ ...m, question: 'En el análisis comunicativo de un poema, ¿qué representa el «temple de ánimo»?' }, 'El estado emocional predominante (melancolía, júbilo, asombro) que transmite la voz lírica.', ['La biografía cronológica completa del escritor real.', 'El número exacto de estrofas impresas en la página.', 'La lista de diccionarios consultados antes de escribir el poema.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'En el género lírico, ¿qué distingue al «objeto lírico» del «hablante lírico»?' }, 'El objeto lírico es el ser o motivo que inspira el poema; el hablante es la voz ficticia que lo expresa.', ['El objeto lírico es el destinatario del poema; el hablante es el autor biográfico.', 'El hablante lírico es el tema central del poema; el objeto es el ritmo de cada estrofa.', 'Ambos términos nombran la misma instancia narrativa con distinto punto de vista.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Cuándo se clasifica un verso español como de «arte mayor»?' }, 'Cuando posee nueve o más sílabas métricas.', ['Cuando posee ocho sílabas métricas o menos.', 'Cuando supera las doce sílabas métricas exactas.', 'Cuando consta de exactamente catorce sílabas métricas.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'Si un verso termina en palabra esdrújula (como «música»), ¿cómo se ajusta su cómputo métrico?' }, 'Se resta una sílaba métrica al conteo total.', ['Se suma una sílaba métrica al conteo total.', 'Se suman dos sílabas métricas al conteo total.', 'No se realiza ningún ajuste al conteo.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué caracteriza a la rima asonante frente a la rima consonante?' }, 'Solo coinciden los sonidos vocálicos a partir de la última vocal acentuada de cada verso.', ['Coinciden exactamente tanto vocales como consonantes al final del verso.', 'Coinciden únicamente las consonantes a partir de la sílaba tónica.', 'Se alterna un verso rimado con otro sin ninguna coincidencia fónica.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'En el análisis comunicativo de un poema, ¿qué representa el «temple de ánimo»?' }, 'El estado emocional o tono afectivo predominante que transmite la voz lírica.', ['La persona, paisaje o realidad concreta que origina el poema.', 'El destinatario ficticio al que interpela el hablante poético.', 'La disposición métrica y la rima que ordenan las estrofas.'], s),
     (m, s) => mkTipo5({ ...m, question: 'Clasifica cada elemento poético según pertenezca al Nivel morfosintáctico/métrico o al Nivel comunicativo del poema.' }, [
       ['met', 'Nivel métrico / formal'], ['com', 'Nivel comunicativo lírico'],
     ], [
@@ -217,6 +217,14 @@ const LENGUAJE_SPECS = {
       ['Rima consonante y estructura en tercetos', 'met'],
       ['Temple de ánimo y objeto lírico', 'com'],
     ], s),
+    (m, s) => mkTipo4({ ...m, question: 'En un poema lírico, ¿qué función cumple el «destinatario poético» o «tú lírico»?' }, 'Es la figura ficticia a la que se dirige la voz poética dentro del texto.', ['Es siempre el lector real que sostiene el libro impreso.', 'Es el editor encargado de clasificar la estrofa y la métrica.', 'Es el narrador externo que relata los hechos en tercera persona.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'Cuando el hablante lírico expresa un sentimiento usando verbos en primera persona y exclamaciones, adopta una actitud:' }, 'Carmínica o de la canción', ['Enunciativa', 'Apostrófica', 'Épica'], s),
+    (m, s) => mkTipo4({ ...m, question: 'Si la voz poética interpela directamente a un «tú» dentro del poema («Dime, mar, qué guardan tus orillas»), la actitud lírica predominante es:' }, 'Apostrófica', ['Enunciativa', 'Carmínica', 'Descriptiva'], s),
+    (m, s) => mkTipo4({ ...m, question: 'Cuando el hablante lírico describe un paisaje o suceso con cierta distancia en tercera persona, predomina la actitud:' }, 'Enunciativa', ['Apostrófica', 'Carmínica', 'Dramática'], s),
+    (m, s) => mkTipo4({ ...m, question: 'En métrica española, ¿qué licencia poética separa dos vocales que normalmente formarían diptongo para aumentar en uno el número de sílabas?' }, 'Diéresis', ['Sinalefa', 'Sinéresis', 'Cesura'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué licencia métrica une en una sola sílaba dos vocales fuertes dentro de una misma palabra que habitualmente forman hiato?' }, 'Sinéresis', ['Diéresis', 'Sinalefa', 'Encabalgamiento'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué nombre recibe la pausa interna que divide un verso compuesto (como el alejandrino de 14 sílabas) en dos hemistiquios iguales?' }, 'Cesura', ['Sinalefa', 'Anáfora', 'Estribillo'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué distingue a la «oda» frente a la «elegía» dentro de los subgéneros líricos clásicos?' }, 'La oda exalta o celebra con tono elevado; la elegía expresa duelo o lamento por una pérdida.', ['La oda se escribe en prosa histórica y la elegía en diálogo escénico.', 'La oda narra hazañas bélicas y la elegía critica vicios mediante sátira.', 'Ambas expresan exclusivamente burla humorística en estrofas breves.'], s),
   ],
 
   '3.5.4.2': [
@@ -244,9 +252,9 @@ const LENGUAJE_SPECS = {
     (m, s) => mkTipo4({ ...m, stimulus: '«Cien velas surcaban el horizonte al amanecer» (para referirse a cien barcos).', question: 'Al designar el todo mediante una de sus partes («velas» por «barcos»), se utiliza:' }, 'Sinécdoque', ['Oxímoron', 'Hipérbole', 'Paradoja'], s),
     (m, s) => mkTipo4({ ...m, stimulus: '«Vivo sin vivir en mí, / y tan alta vida espero, / que muero porque no muero.»', question: '¿Qué figura presenta una contradicción aparente que encierra un sentido profundo?' }, 'Paradoja', ['Símil', 'Elipsis', 'Aliteración'], s),
     (m, s) => mkTipo4({ ...m, question: 'En métrica poética, ¿qué ocurre cuando una frase sintáctica no concluye al final del verso sino que continúa en el verso siguiente sin pausa?' }, 'Encabalgamiento', ['Sinalefa', 'Diéresis', 'Cesura'], s),
-    (m, s) => mkTipo4({ ...m, stimulus: '«Tus cabellos son de oro» frente a «Tus cabellos brillan como el oro».', question: '¿Qué distingue a la primera expresión respecto de la segunda?' }, 'La primera es una metáfora (identificación directa sin nexo) y la segunda un símil (usa «como»).', ['La primera es una hipérbole y la segunda una onomatopeya.', 'Ambas son metonimias porque sustituyen el efecto por la causa.', 'La primera carece de sentido figurado y es estrictamente denotativa.'], s),
-    (m, s) => mkTipo4({ ...m, stimulus: '«La tarde duerme cansada sobre las colinas grises.»', question: '¿Qué figura retórica atribuye cualidades humanas («dormir cansada») a un fenómeno temporal?' }, 'Personificación (prosopopeya)', ['Hipérbaton', 'Anáfora', 'Polisíndeton'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué caracteriza al «verso libre» propio de gran parte de la poesía moderna?' }, 'Prescinde de rima fija y medida silábica uniforme, apoyándose en ritmo interior e imágenes.', ['Obliga a emplear exactamente catorce versos con rima consonante.', 'Elimina por completo las metáforas y cualquier sentido connotativo.', 'Se compone únicamente de refranes populares transmitidos oralmente.'], s),
+    (m, s) => mkTipo4({ ...m, stimulus: '«Tus cabellos son de oro» frente a «Tus cabellos brillan como el oro».', question: '¿Qué distingue a la primera expresión respecto de la segunda?' }, 'La primera es una metáfora y la segunda un símil.', ['La primera es un símil y la segunda una metáfora.', 'La primera es una metonimia y la segunda una hipérbole.', 'La primera es una sinécdoque y la segunda una paradoja.'], s),
+    (m, s) => mkTipo4({ ...m, stimulus: '«La tarde duerme cansada sobre las colinas grises.»', question: '¿Qué figura retórica atribuye cualidades humanas a un fenómeno temporal?' }, 'Personificación', ['Hipérbaton', 'Anáfora', 'Polisíndeton'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué caracteriza al «verso libre» propio de gran parte de la poesía moderna?' }, 'Prescinde de rima fija y medida silábica uniforme, apoyándose en ritmo interior e imágenes.', ['Mantiene rima consonante regular pero alterna versos de arte menor y mayor.', 'Conserva medida silábica idéntica en cada estrofa pero evita la puntuación.', 'Se limita a estrofas breves con métrica fija de cinco, siete y cinco sílabas.'], s),
   ],
 
   '3.5.4.3': [
@@ -270,18 +278,18 @@ const LENGUAJE_SPECS = {
       'Clímax: instante decisivo de máxima confrontación sin retorno.',
       'Desenlace: resolución del conflicto y nuevo equilibrio o caída final.',
     ], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia al «cuadro» del «acto» en la organización de una obra teatral?' }, 'El cuadro marca un cambio de escenografía o lugar; el acto agrupa una unidad mayor de acción.', ['El cuadro solo aparece en novelas y el acto únicamente en poemas.', 'El acto indica una pausa de diez segundos y el cuadro dura toda la obra.', 'El cuadro prohíbe diálogos y se basa únicamente en música instrumental.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué distingue al drama (como subgénero mayor) frente a la tragedia pura y la comedia pura?' }, 'Combina tensión seria con matices cotidianos y permite desenlaces realistas, felices o adversos.', ['Exige siempre la muerte inevitable de todos los protagonistas.', 'Se limita exclusivamente a bromas físicas sin conflicto emocional.', 'Elimina por completo a los personajes secundarios de la trama.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia al «cuadro» del «acto» en la organización de una obra teatral?' }, 'El cuadro marca un cambio de escenografía o lugar; el acto agrupa una unidad mayor de acción.', ['El cuadro indica la entrada de un personaje; el acto señala el final del diálogo.', 'El acto marca un cambio de escenografía; el cuadro agrupa varios actos completos.', 'Ambos dividen exclusivamente la intervención del coro sin relación con el espacio.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué distingue al drama (como subgénero mayor) frente a la tragedia pura y la comedia pura?' }, 'Combina tensión seria con matices cotidianos y admite desenlaces realistas, felices o adversos.', ['Exige siempre un destino sobrenatural ineludible para el protagonista.', 'Se concentra únicamente en la sátira festiva de costumbres y enredos.', 'Prescinde de conflictos morales para centrarse en monólogos líricos.'], s),
     (m, s) => mkTipo4({ ...m, question: 'En un guion teatral, ¿por qué las acotaciones suelen imprimirse en cursiva y entre paréntesis?' }, 'Para distinguir visualmente las indicaciones escénicas de los parlamentos que dicen los actores.', ['Para señalar versos que deben cantarse en coro al final de la obra.', 'Para indicar palabras en idioma extranjero que no tienen traducción.', 'Para destacar las opiniones personales del crítico teatral.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Cuál es el papel del antagonista en el conflicto dramático de una obra teatral?' }, 'Encarnar la fuerza u obstáculo que se opone directamente al objetivo del protagonista.', ['Narrar en tercera persona los pensamientos ocultos del protagonista.', 'Aportar únicamente comentarios humorísticos ajenos a la trama principal.', 'Diseñar el vestuario y la iluminación antes del estreno escénico.'], s),
     (m, s) => mkTipo4({ ...m, question: 'Cuando un personaje habla solo en el escenario expresando sus dudas íntimas sin dirigirse a otro interlocutor, realiza un:' }, 'Monólogo o soliloquio.', ['Diálogo coloquial.', 'Prólogo editorial.', 'Epílogo coral.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué función desempeña la «tensión dramática» durante el nudo de una pieza teatral?' }, 'Mantener el interés del público al intensificar el enfrentamiento entre fuerzas opuestas.', ['Resolver de inmediato todos los conflictos desde la primera escena.', 'Interrumpir la representación para explicar la biografía del dramaturgo.', 'Reducir el número de personajes hasta dejar el escenario vacío.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué rasgo caracteriza al subgénero dramático breve conocido como «entremés» en el teatro clásico español?' }, 'Pieza cómica de un solo acto que se representaba entre los actos de una comedia mayor.', ['Tragedia extensa de cinco actos escrita en verso alejandrino.', 'Tratado filosófico leído en voz alta sin escenografía.', 'Novela epistolar adaptada únicamente para lectura silenciosa.'], s),
     (m, s) => mkTipo4({ ...m, question: 'En la puesta en escena, ¿qué conjunto de signos NO verbales complementa el significado del texto dramático?' }, 'Iluminación, vestuario, utilería, música, gestualidad y desplazamiento escénico.', ['Las notas al pie de página y el índice bibliográfico del libro.', 'La tipografía de la portada y el número de ISBN de la edición.', 'La dedicatoria impresa del autor en la primera hoja.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a la «farsa» de la comedia realista de costumbres?' }, 'La farsa exagera deliberadamente situaciones y personajes hasta lo grotesco o inverosímil.', ['La farsa evita cualquier recurso humorístico para provocar llanto.', 'La comedia realista prohíbe los diálogos cotidianos entre personajes.', 'La farsa carece de conflicto y se compone solo de descripciones geográficas.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué elemento de la estructura teatral clásica prepara el desenlace al llevar el conflicto a su punto máximo?' }, 'El clímax.', ['La acotación inicial.', 'El reparto de personajes.', 'El intermedio musical.'], s),
-    (m, s) => mkTipo4({ ...m, question: 'En el teatro del Siglo de Oro español (Lope de Vega), ¿qué innovación propuso la «comedia nueva»?' }, 'Mezclar elementos trágicos y cómicos en tres jornadas, rompiendo las tres unidades clásicas.', ['Restringir toda obra a un solo personaje sin cambios de lugar ni de tiempo.', 'Eliminar por completo el verso y escribir exclusivamente en latín.', 'Prohibir la presencia del personaje del gracioso en escena.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué papel cumple el director de escena en el montaje de una obra dramática?' }, 'Coordinar la interpretación actoral, el ritmo y los recursos técnicos para dar unidad estética al montaje.', ['Reemplazar obligatoriamente el texto del autor por improvisaciones sin ensayo.', 'Imprimir los programas de mano sin intervenir en los ensayos.', 'Vender boletos en taquilla durante los intermedios de la función.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a la «farsa» de la comedia realista de costumbres?' }, 'La farsa exagera deliberadamente situaciones y personajes hasta lo grotesco o inverosímil.', ['La farsa adopta un tono solemne y un desenlace fatal para el héroe.', 'La comedia realista evita el humor verbal y se basa solo en acotaciones.', 'La farsa sigue fielmente situaciones cotidianas sin recurrir a la caricatura.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué elemento de la estructura teatral clásica prepara el desenlace al llevar el conflicto a su punto máximo?' }, 'El clímax.', ['La acotación inicial.', 'El prólogo.', 'La peripecia inicial.'], s),
+    (m, s) => mkTipo4({ ...m, question: 'En el teatro del Siglo de Oro español (Lope de Vega), ¿qué innovación propuso la «comedia nueva»?' }, 'Mezclar elementos trágicos y cómicos en tres jornadas, rompiendo las tres unidades clásicas.', ['Conservar cinco actos estrictos en un solo lugar y dentro de veinticuatro horas.', 'Separar rígidamente lo trágico de lo cómico evitando personajes populares.', 'Sustituir la polimetría en verso por prosa histórica documental.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué papel cumple el director de escena en el montaje de una obra dramática?' }, 'Coordinar la interpretación actoral, el ritmo y los recursos técnicos para dar unidad estética al montaje.', ['Redactar originalmente los diálogos y acotaciones del texto dramático.', 'Evaluar críticamente la obra publicada en reseñas periodísticas posteriores.', 'Gestionar únicamente los derechos de impresión y distribución editorial.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Por qué se afirma que el género dramático posee una doble naturaleza (literaria y espectacular)?' }, 'Porque existe como texto escrito para leerse y como obra concebida para representarse en escena.', ['Porque siempre combina capítulos de novela con poemas líricos.', 'Porque debe traducirse simultáneamente a dos idiomas distintos.', 'Porque exige dos autores diferentes: uno para el prólogo y otro para el final.'], s),
   ],
 
@@ -326,7 +334,7 @@ const LENGUAJE_SPECS = {
       ...m,
       question: '¿Cuál de las siguientes obras constituye un ejemplo emblemático de tragedia clásica griega?',
       explanation: '«Edipo Rey» de Sófocles encarna el conflicto trágico del destino, la anagnórisis y la catarsis.',
-    }, 'Edipo Rey (Sófocles)', ['El avaro (Molière)', 'La verdad sospechosa (Juan Ruiz de Alarcón)', 'El sí de las niñas (Leandro Fernández de Moratín)'], s),
+    }, 'Edipo Rey', ['El avaro', 'La verdad sospechosa', 'El sí de las niñas'], s),
     (m, s) => mkTipo4({
       ...m,
       question: 'En el análisis dramático, ¿qué designa la «peripecia» dentro de una tragedia?',
@@ -354,7 +362,7 @@ const LENGUAJE_SPECS = {
     (m, s) => mkTipo4({ ...m, question: 'En la tragedia moderna (como «Bodas de sangre» de Federico García Lorca), ¿cómo se transforma el protagonista respecto al modelo griego?' }, 'Ya no es un rey o semidiós mítico, sino personas comunes atrapadas en pasiones y normas sociales.', ['Desaparece por completo cualquier desenlace doloroso o fatal.', 'Se reemplazan los personajes humanos exclusivamente por animales que hablan.', 'Se eliminan todos los conflictos familiares y sociales de la historia.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué parte de la tragedia griega antigua corresponde al canto de entrada del coro en la orquesta?' }, 'Párodos.', ['Éxodo.', 'Catarsis.', 'Entremés.'], s),
     (m, s) => mkTipo4({ ...m, question: '¿Qué nombre recibía la parte final de la tragedia griega tras la última intervención coral, cuando se consuma el desenlace?' }, 'Éxodo.', ['Prólogo.', 'Párodos.', 'Acotación.'], s),
-    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a la regla clásica de las tres unidades (acción, tiempo y lugar) del teatro trágico moderno?' }, 'El modelo clásico concentraba una sola acción en un mismo lugar y un solo día; el moderno flexibiliza tiempos y escenarios.', ['El modelo clásico obligaba a cambiar de país en cada escena.', 'El teatro moderno prohíbe cualquier conflicto que dure más de una hora.', 'Las tres unidades solo se aplicaban a las canciones populares y nunca al teatro.'], s),
+    (m, s) => mkTipo4({ ...m, question: '¿Qué diferencia a la regla clásica de las tres unidades (acción, tiempo y lugar) del teatro trágico moderno?' }, 'El modelo clásico concentraba una sola acción en un mismo lugar y un solo día; el moderno flexibiliza tiempos y escenarios.', ['El modelo clásico exigía múltiples tramas paralelas y el moderno las reduce a una sola.', 'El teatro moderno conserva estrictamente un único escenario y una duración de veinticuatro horas.', 'El modelo clásico aplicaba las tres unidades únicamente al epílogo coral y no a los episodios.'], s),
     (m, s) => mkTipo12({ ...m, question: 'Relaciona cada concepto de la tragedia clásica con su definición precisa.' }, [
       ['Catarsis', 'Purificación emocional del espectador ante compasión y temor', ['Purificación emocional del espectador ante compasión y temor', 'Reconocimiento súbito de una verdad decisiva por el héroe', 'Soberbia o desmesura que desafía el orden establecido', 'Error de juicio que desencadena la caída trágica']],
       ['Anagnórisis', 'Reconocimiento súbito de una verdad decisiva por el héroe', ['Purificación emocional del espectador ante compasión y temor', 'Reconocimiento súbito de una verdad decisiva por el héroe', 'Soberbia o desmesura que desafía el orden establecido', 'Error de juicio que desencadena la caída trágica']],

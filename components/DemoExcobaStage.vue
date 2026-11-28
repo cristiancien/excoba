@@ -151,7 +151,7 @@
       <div v-else-if="item.tipo === 12" class="rows-wrap">
         <div v-for="r in item.rows" :key="r.key" class="demo-num-box">
           <span style="flex:1" v-latex="r.prompt"></span>
-          <select v-if="r.options.length" class="row-sel" :value="answer.rows?.[r.key] || ''" @change="setRow(r.key, $event.target.value)">
+          <select v-if="r.options.length" class="row-sel" :value="answer?.rows?.[r.key] || ''" @change="setRow(r.key, $event.target.value)">
             <option value="">Selecciona…</option>
             <option v-for="o in r.options" :key="o" :value="o">{{ o }}</option>
           </select>

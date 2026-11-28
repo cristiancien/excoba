@@ -102,9 +102,9 @@ const SCIENCES_SPECS = {
       question: '¿Qué ventaja evolutiva fundamental ofrece la reproducción sexual frente a la asexual en ambientes cambiantes?',
       explanation: 'La recombinación y fusión de gametos genera diversidad genética sobre la cual actúa la selección natural.',
     }, 'Incrementa la variabilidad genética de la descendencia ante cambios ambientales.', [
-      'Aumenta la velocidad de duplicación sin requerir búsqueda de pareja.',
-      'Garantiza descendientes idénticos al progenitor mejor adaptado.',
-      'Elimina por completo las mutaciones en todas las generaciones futuras.',
+      'Aumenta la rapidez de proliferación sin requerir formación de gametos.',
+      'Garantiza descendientes genéticamente idénticos al progenitor mejor adaptado.',
+      'Reduce el gasto energético celular durante la división reproductiva.',
     ], s),
   ],
 
@@ -156,10 +156,10 @@ const SCIENCES_SPECS = {
       ...m,
       question: 'Si la rapidez de un automóvil se duplica manteniendo constante su masa, ¿qué ocurre con su energía cinética?',
       explanation: 'Como $E_c = \\frac{1}{2}mv^2$, duplicar $v$ multiplica $E_c$ por $2^2 = 4$.',
-    }, 'Se cuadruplica (aumenta 4 veces).', [
-      'Se duplica (aumenta 2 veces).',
-      'Aumenta a la mitad.',
-      'Permanece constante si no cambia la altura.',
+    }, 'Se cuadruplica.', [
+      'Se duplica.',
+      'Aumenta en un factor de ocho.',
+      'Aumenta a la mitad de su valor inicial.',
     ], s),
     (m, s) => mkTipo5({ ...m, question: 'Clasifica cada situación según predomine energía cinética o energía potencial gravitatoria.' }, [
       ['cin', 'Energía cinética'],
@@ -315,10 +315,10 @@ const SCIENCES_SPECS = {
       ...m,
       question: 'Un satélite describe una órbita circular con rapidez constante alrededor de la Tierra. ¿Hacia dónde apunta la fuerza neta que actúa sobre él?',
       explanation: 'En movimiento circular uniforme, la fuerza centrípeta (gravedad) apunta siempre hacia el centro de la trayectoria.',
-    }, 'Hacia el centro de la Tierra (fuerza centrípeta).', [
-      'En dirección tangente al sentido del movimiento.',
-      'Hacia afuera de la órbita alejándose del planeta.',
-      'La fuerza neta es exactamente cero porque la rapidez no cambia.',
+    }, 'Hacia el centro de la Tierra.', [
+      'En dirección tangente a la órbita.',
+      'Hacia afuera en dirección radial opuesta al planeta.',
+      'Es nula porque la rapidez orbital no varía.',
     ], s),
     (m, s) => mkTipo7({
       ...m,
@@ -334,7 +334,7 @@ const SCIENCES_SPECS = {
       ...m,
       question: 'Una persona sostiene una maleta de $15\\text{ kg}$ a altura fija mientras camina $20\\text{ m}$ en línea recta horizontal. ¿Cuánto trabajo mecánico realiza la fuerza vertical que sostiene la maleta?',
       explanation: 'La fuerza vertical es perpendicular ($90^\\circ$) al desplazamiento horizontal: $W = F d \\cos 90^\\circ = 0\\text{ J}$.',
-    }, '$0\\text{ J}$ (la fuerza es perpendicular al desplazamiento).', [
+    }, '$0\\text{ J}$', [
       '$300\\text{ J}$',
       '$2940\\text{ J}$',
       '$150\\text{ J}$',

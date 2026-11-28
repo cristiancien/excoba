@@ -122,12 +122,12 @@ const EXTRA_SPECS = {
   '1.1.4': [
     (m, s) => mkTipo4({
       ...m,
-      question: '¿Qué diferencia esencial existe entre un cuestionario de opción múltiple y uno de respuesta abierta?',
+      question: '¿Qué diferencia esencial existe entre un reactivo de opción múltiple y uno de respuesta abierta?',
       explanation: 'La opción múltiple restringe la elección a alternativas dadas; la abierta permite elaborar la respuesta libremente.',
-    }, 'El de opción múltiple ofrece alternativas cerradas; el abierto exige redactar la respuesta propia.', [
-      'El de opción múltiple nunca puede evaluar comprensión lectora.',
-      'El abierto solo admite respuestas de una sola letra o símbolo.',
-      'Ambos obligan a responder exclusivamente con «Verdadero» o «Falso».',
+    }, 'El de opción múltiple delimita alternativas dadas; el abierto exige redactar la respuesta propia.', [
+      'El de opción múltiple evalúa memoria literal; el abierto evalúa únicamente cálculo numérico.',
+      'El de opción múltiple se reserva para encuestas; el abierto solo se aplica en ciencias exactas.',
+      'El de opción múltiple admite varias respuestas libres; el abierto exige elegir un solo inciso.',
     ], s),
     (m, s) => mkTipo4({
       ...m,
@@ -190,12 +190,12 @@ const EXTRA_SPECS = {
     ], s),
     (m, s) => mkTipo4({
       ...m,
-      question: '¿Qué diferencia existe entre «por qué», «porque» y «porqué» al responder un cuestionario?',
+      question: '¿Qué diferencia existe entre «por qué», «porque» y «porqué» al redactar un cuestionario?',
       explanation: '«Por qué» pregunta la causa; «porque» introduce la explicación; «el porqué» es un sustantivo (= motivo).',
-    }, '«Por qué» pregunta, «porque» responde la causa y «porqué» es sustantivo.', [
-      '«Porque» se usa solo en preguntas y «por qué» únicamente en respuestas.',
-      'Las tres formas son equivalentes y pueden intercambiarse en cualquier oración.',
-      '«Porqué» es un verbo conjugado y «por qué» es un adjetivo calificativo.',
+    }, '«Por qué» interroga, «porque» introduce causa y «porqué» funciona como sustantivo.', [
+      '«Porque» introduce preguntas directas, «por qué» responde y «porqué» es adjetivo.',
+      '«Por qué» y «porqué» son equivalentes en preguntas, mientras «porque» es sustantivo.',
+      '«Porqué» introduce oraciones causales, «por qué» es sustantivo y «porque» interroga.',
     ], s),
     (m, s) => mkTipo4({
       ...m,
@@ -231,12 +231,12 @@ const EXTRA_SPECS = {
     ], s),
     (m, s) => mkTipo4({
       ...m,
-      question: 'Al contestar una pregunta cerrada de falso o verdadero, ¿qué pista suele indicar que una afirmación es falsa?',
-      explanation: 'Las generalizaciones absolutas («siempre», «nunca», «todos sin excepción») suelen admitir contraejemplos.',
-    }, 'Afirmaciones absolutas sin matices («siempre», «ninguno») que admiten excepciones.', [
-      'Enunciados respaldados por definiciones y datos precisos.',
-      'Oraciones que incluyen términos técnicos del tema estudiado.',
-      'Preguntas redactadas con signos de interrogación al inicio y al final.',
+      question: 'Al analizar una afirmación en un reactivo de falso o verdadero, ¿qué rasgo suele delatar una generalización falsa?',
+      explanation: 'Los cuantificadores absolutos sin matices suelen admitir contraejemplos claros.',
+    }, 'Cuantificadores absolutos sin matices que admiten contraejemplos.', [
+      'Uso de conectores condicionales que acotan el alcance del enunciado.',
+      'Inclusión de términos técnicos definidos dentro de la asignatura.',
+      'Referencia a un periodo histórico o a una magnitud medible concreta.',
     ], s),
     (m, s) => mkTipo4({
       ...m,

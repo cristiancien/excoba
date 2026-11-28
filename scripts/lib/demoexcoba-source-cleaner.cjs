@@ -248,16 +248,19 @@ function tryBuildBespokeTipo4(raw, meta, seed) {
   return null;
 }
 
-// Detecta si un reactivo tipo 4 regala la respuesta por repetir una palabra clave del enunciado en la correcta y 0 en distractores
+// Detecta si un reactivo tipo 4 regala la respuesta por repetir una palabra clave o por desbalance fuerte de longitud
 function hasKeywordGiveaway(question, options) {
   const corrObj = (options || []).find(o => o.isCorrect);
   if (!corrObj) return true;
+  const dists = options.filter(o => !o.isCorrect).map(o => o.text);
+  const avgDistLen = dists.reduce((s, d) => s + d.length, 0) / Math.max(1, dists.length);
+  if (corrObj.text.length > 32 && corrObj.text.length / Math.max(1, avgDistLen) > 1.65) return true;
   const qWords = new Set((String(question).toLowerCase().match(/[a-záéíóúñ]{5,}/g) || []).filter(w => !GIVEAWAY_STOP.has(w)));
   const corr = corrObj.text.toLowerCase();
-  const dists = options.filter(o => !o.isCorrect).map(o => o.text.toLowerCase());
+  const distsLow = dists.map(d => d.toLowerCase());
   const cHits = [...qWords].filter(w => corr.includes(w));
   if (!cHits.length) return false;
-  const anyDistShares = cHits.some(w => dists.some(d => d.includes(w)));
+  const anyDistShares = cHits.some(w => distsLow.some(d => d.includes(w)));
   return !anyDistShares;
 }
 
