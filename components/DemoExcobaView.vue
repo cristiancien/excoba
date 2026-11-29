@@ -237,12 +237,16 @@
               },
               'st-' + demo.itemMasteryStatus(entry.item),
             ]"
-            :title="gridItemTooltip(entry)"
+            @mouseenter="showTooltip(entry, $event)"
+            @mouseleave="hideTooltip"
+            @focusin="showTooltip(entry, $event)"
+            @focusout="hideTooltip"
             @click="jump(entry.idx)"
           >
             {{ entry.idx + 1 }}<span v-if="demo.itemMasteryStatus(entry.item) !== 'unread'" class="gbtn-wa">{{ demo.itemMasteryStatus(entry.item) === 'mastered' ? '✓✓' : '✓' }}</span>
           </button>
         </div>
+        <DemoGridTooltip :data="tooltipData" :x="activeTooltip ? activeTooltip.x : 0" :y="activeTooltip ? activeTooltip.y : 0" />
         <div class="demo-status-line">
           <template v-if="demo.hasFinished">
             {{ demo.resultsSummary.totalCorrect }} buenas · {{ demo.resultsSummary.totalWrong }} malas
@@ -278,6 +282,7 @@ export default {
     DemoExcobaStage: Vue.defineAsyncComponent(() => loadModule('./components/DemoExcobaStage.vue', sfcOpts)),
     DemoExcobaTools: Vue.defineAsyncComponent(() => loadModule('./components/DemoExcobaTools.vue', sfcOpts)),
     DemoMasteryModal: Vue.defineAsyncComponent(() => loadModule('./components/DemoMasteryModal.vue', sfcOpts)),
+    DemoGridTooltip: Vue.defineAsyncComponent(() => loadModule('./components/DemoGridTooltip.vue', sfcOpts)),
   },
   emits: ['switch-classic'],
   setup() {
@@ -297,24 +302,35 @@ export default {
     const itemStatus = computed(() => demo.itemMasteryStatus(item.value));
     const poolBadgeTooltip = computed(() => {
       const p = demo.poolMastery;
-      const curTopic = item.value ? demo.topicStatsFor(item.value) : null;
+      const t = item.value ? demo.topicStatsFor(item.value) : null;
       const base = `Dominadas en este pool: ${p.mastered}/${p.total} (faltan ${p.remaining} por dominar)`;
-      return curTopic && curTopic.total !== p.total ? `${base} · Tema actual: ${curTopic.mastered}/${curTopic.total} ✓✓` : base;
+      return t && t.total !== p.total ? `${base} · Tema actual: ${t.mastered}/${t.total} ✓✓` : base;
     });
-    const gridItemTooltip = entry => {
+    const activeTooltip = ref(null);
+    const showTooltip = (entry, ev) => {
+      const r = ev.currentTarget.getBoundingClientRect();
+      activeTooltip.value = { entry, x: Math.max(125, Math.min(window.innerWidth - 125, r.left + r.width / 2)), y: Math.max(90, r.top - 8) };
+    };
+    const hideTooltip = () => { activeTooltip.value = null; };
+    const tooltipData = computed(() => {
+      if (!activeTooltip.value) return null;
+      const { entry } = activeTooltip.value;
       const it = entry.item;
       const ts = demo.topicStatsFor(it);
       const st = demo.itemMasteryStatus(it);
-      const stTxt = st === 'mastered' ? '✓✓ Dominada' : (st === 'read' ? '✓ Leída' : 'Sin leer');
-      const topicTxt = it.isOriginal ? `${it.subject} (Interactivo)` : `Tema ${it.topicRef}: ${it.topicTitle}`;
-      return `#${entry.idx + 1} · ${topicTxt} · Faltan ${ts.remaining}/${ts.total} por dominar (${ts.mastered}/${ts.total} ✓✓) · ${stTxt}`;
-    };
+      const labels = { mastered: '✓✓ Dominada', read: '✓ Leída' };
+      return {
+        num: entry.idx + 1, status: st, statusLabel: labels[st] || 'Sin leer',
+        topic: it.isOriginal ? it.subject : `Tema ${it.topicRef}`,
+        topicTitle: it.isOriginal ? '(Interactivo)' : it.topicTitle,
+        mastered: ts.mastered, total: ts.total, remaining: ts.remaining,
+      };
+    });
     const onResetMastered = (scopeOnly = true) => {
       const scope = scopeOnly && demo.poolMastery.scope !== 'pool180';
       demo.resetMastered(scope);
       if (!scopeOnly) masteryModalOpen.value = false;
     };
-
     const shortStageLabel = computed(() => {
       const st = String(item.value?.stage || '').trim().toUpperCase();
       return STAGE_SHORT[st] || item.value?.stage || 'General';
@@ -330,7 +346,6 @@ export default {
       if (demo.clockStatus === 'warn') return `Quedan menos de 15 min (referencia ${lim})`;
       return `Tiempo de referencia: ${lim}`;
     });
-
     const visibleGridItems = computed(() => {
       const wrongSet = onlyWrongMode.value && demo.hasFinished ? new Set(demo.resultsSummary.wrongIndices) : null;
       const out = [];
@@ -339,7 +354,6 @@ export default {
       });
       return out;
     });
-
     const navOrder = computed(() => visibleGridItems.value.map(e => e.idx));
     const canStep = d => {
       const list = navOrder.value;
@@ -347,7 +361,6 @@ export default {
       if (pos < 0) return list.length > 0;
       return pos + d >= 0 && pos + d < list.length;
     };
-
     const scrollActiveIntoGrid = () => {
       const grid = gridRef.value;
       const curBtn = grid?.querySelector?.('.demo-gbtn.cur');
@@ -463,9 +476,10 @@ export default {
     });
 
     return {
-      demo, item, itemStatus, poolBadgeTooltip, gridItemTooltip, onResetMastered, WA_SINGLE_SVG, WA_DOUBLE_SVG,
+      demo, item, itemStatus, poolBadgeTooltip, onResetMastered, WA_SINGLE_SVG, WA_DOUBLE_SVG,
       shortStageLabel, hasNumericFormatHint, clockTooltip,
       activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, showArchivedNotice, masteryModalOpen, onlyWrongMode, gridRef, stageRef, visibleGridItems,
+      activeTooltip, tooltipData, showTooltip, hideTooltip,
       canStep, toggleModal, onSubjectChange, onReshuffleDemo, onTopicChange, restartBlock, openGradedItem,
       reviewWrongOnly, reviewFullGraded, toggleWrongFilter, step, jump, onTouchStart, onTouchEnd,
     };
