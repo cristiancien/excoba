@@ -19,6 +19,7 @@ function loadDemoEnv(storage = memoryStorage()) {
     'composables/useTheme.js',
     'composables/useCalculator.js',
     'composables/openAnswerEvaluator.js',
+    'composables/demoMastery.js',
     'composables/useDemoExcoba.js',
   ]) env.load(file);
   return env;
@@ -309,4 +310,53 @@ test('useTheme and useDemoExcoba persist same-version progress and isolate sessi
   assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === env1.ctx.EXCOBA_DEMO_TEMARIO.version));
   assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === 'legacy-pre-v4' && s.hasFinished));
   assert.ok(storage.getItem('excoba_demo_session_v1'), 'Legacy session must remain preserved in storage');
+});
+
+test('useDemoExcoba tracks WhatsApp read (1 check) / mastered (2 checks), excludes mastered from random 180 pool, and supports reset/unmaster', () => {
+  const storage = memoryStorage();
+  const env = loadDemoEnv(storage);
+  const demo = env.ctx.useDemoExcoba();
+
+  // Initial item is automatically marked read (1 check); unvisited item stays unread
+  const first = demo.sessionItems.value[0];
+  const third = demo.sessionItems.value[2];
+  assert.equal(demo.itemMasteryStatus(first), 'read');
+  assert.equal(demo.itemMasteryStatus(third), 'unread');
+
+  demo.goTo(2);
+  assert.equal(demo.itemMasteryStatus(third), 'read');
+
+  // Toggle mastered on entire 1.2.1 topic (20 items) and verify topic pool stats 5/20 -> 20/20
+  demo.selectSubjectGroup('Matemáticas', '1.2.1');
+  const topicItems = [...demo.sessionItems.value];
+  assert.equal(topicItems.length, 20);
+  for (let i = 0; i < 5; i++) demo.toggleMastered(topicItems[i].id, true);
+  assert.deepEqual({ ...demo.poolMastery.value }, { mastered: 5, total: 20, remaining: 15, scope: 'session' });
+  assert.equal(demo.topicStatsFor(topicItems[0]).mastered, 5);
+  assert.equal(demo.topicStatsFor(topicItems[0]).remaining, 15);
+  assert.equal(demo.itemMasteryStatus(topicItems[0]), 'mastered');
+
+  // Master all 20 of topic 1.2.1 and regenerate random 180 pool: none of those 20 may appear in DEMO180
+  for (const it of topicItems) demo.toggleMastered(it.id, true);
+  demo.regenerateDemo180();
+  const excludedSet = new Set(topicItems.map(it => it.id));
+  assert.equal(demo.sessionItems.value.some(it => excludedSet.has(it.id)), false, 'Mastered items must never appear in random 180 pool');
+
+  // Unmaster exact 2 items via edit action and verify only 18 remain mastered
+  demo.unmasterItems([topicItems[0].id, topicItems[1].id]);
+  assert.equal(demo.itemMasteryStatus(topicItems[0]), 'read');
+  assert.equal(demo.masteredList.value.length, 18);
+
+  // Persistence across reload in same bankVersion
+  const env2 = loadDemoEnv(storage);
+  const demo2 = env2.ctx.useDemoExcoba();
+  assert.equal(demo2.masteredList.value.length, 18);
+  assert.equal(demo2.itemMasteryStatus(topicItems[2]), 'mastered');
+
+  // Scope reset & full reset restore mastered items back to read state
+  demo2.selectSubjectGroup('Matemáticas', '1.2.1');
+  assert.deepEqual({ ...demo2.poolMastery.value }, { mastered: 18, total: 20, remaining: 2, scope: 'session' });
+  demo2.resetMastered(true);
+  assert.equal(demo2.poolMastery.value.mastered, 0);
+  assert.equal(demo2.itemMasteryStatus(topicItems[2]), 'read');
 });

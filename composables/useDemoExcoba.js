@@ -26,12 +26,13 @@
   // Construye un examen demostrativo aleatorio de 180 reactivos siguiendo
   // estrictamente el orden de Temario.pdf: 20 reactivos aleatorios de cada
   // una de las 9 materias/bloques del temario (9 x 20 = 180).
-  function buildRandomDemo180(packages, allItems, perPackage = 20) {
+  function buildRandomDemo180(packages, allItems, perPackage = 20, excludedIds = null) {
+    const excluded = excludedIds instanceof Set ? excludedIds : new Set(excludedIds || []);
     const temarioPkgs = (packages || []).filter(p => !p.isOriginal);
     const chosen = [];
 
     for (const pkg of temarioPkgs) {
-      const pkgItems = allItems.filter(it => !it.isOriginal && it.packageId === pkg.id);
+      const pkgItems = allItems.filter(it => !it.isOriginal && it.packageId === pkg.id && !excluded.has(String(it.id)));
       const topicOrder = new Map((pkg.topics || []).map((t, idx) => [t.ref, idx]));
       const byTopic = new Map();
       for (const it of pkgItems) {
@@ -42,9 +43,9 @@
       const orderedRefs = (pkg.topics || []).map(t => t.ref).filter(r => byTopic.has(r));
       const picked = [];
       const seen = new Set();
+      const targetCount = Math.min(perPackage, pkgItems.length);
 
-      if (orderedRefs.length <= perPackage) {
-        // 1 reactivo aleatorio de cada subtema + completar aleatoriamente hasta 20 dentro del mismo bloque
+      if (orderedRefs.length <= targetCount) {
         for (const ref of orderedRefs) {
           const pool = byTopic.get(ref);
           const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -52,7 +53,7 @@
         }
         const remRefs = shuffleArray(orderedRefs);
         let cursor = 0;
-        while (picked.length < perPackage && cursor < remRefs.length * 20) {
+        while (picked.length < targetCount && remRefs.length && cursor < remRefs.length * 20) {
           const ref = remRefs[cursor % remRefs.length];
           cursor++;
           const avail = byTopic.get(ref).filter(it => !seen.has(it.id));
@@ -62,28 +63,28 @@
           seen.add(pick.id);
         }
       } else {
-        // Más de 20 subtemas en el bloque: elegir 20 subtemas al azar (1 reactivo aleatorio c/u)
-        for (const ref of shuffleArray(orderedRefs).slice(0, perPackage)) {
+        for (const ref of shuffleArray(orderedRefs).slice(0, targetCount)) {
           const pool = byTopic.get(ref);
           const pick = pool[Math.floor(Math.random() * pool.length)];
           if (pick && !seen.has(pick.id)) { picked.push(pick); seen.add(pick.id); }
         }
       }
 
-      // Mantener estrictamente el orden del temario dentro de los 20 del bloque (subtema -> nivel)
       picked.sort((a, b) => {
         const ta = topicOrder.get(a.topicRef) ?? 9999;
         const tb = topicOrder.get(b.topicRef) ?? 9999;
         return ta !== tb ? ta - tb : (a.level - b.level);
       });
-      chosen.push(...picked.slice(0, perPackage));
+      chosen.push(...picked.slice(0, targetCount));
     }
 
     return chosen;
   }
 
   const openEval = root.EXCOBA_OPEN_EVAL || (typeof require === 'function' ? require('./openAnswerEvaluator.js') : null);
+  const masteryMod = root.EXCOBA_DEMO_MASTERY || (typeof require === 'function' ? require('./demoMastery.js') : null);
   const { roundToTwo, parseNumericAnswer, numbersMatchRounded, matchOpenMathExpression } = openEval;
+  const { loadVersionMastery, createMasteryController } = masteryMod;
 
   function formatAnswerPreview(item, answer) {
     if (!item || answer == null) return 'Sin responder';
@@ -267,10 +268,12 @@
     return out;
   }
 
-  function restoreDemo180(savedIds, packages, allItems, byId) {
-    if (!Array.isArray(savedIds) || savedIds.length < 20) return buildRandomDemo180(packages, allItems, 20);
+  function restoreDemo180(savedIds, packages, allItems, byId, excludedIds) {
+    if (!Array.isArray(savedIds) || !savedIds.length) return buildRandomDemo180(packages, allItems, 20, excludedIds);
     const resolved = savedIds.map(id => byId.get(String(id))).filter(Boolean);
-    return resolved.length >= Math.floor(savedIds.length * 0.9) ? resolved : buildRandomDemo180(packages, allItems, 20);
+    return resolved.length >= Math.max(1, Math.floor(savedIds.length * 0.9))
+      ? resolved
+      : buildRandomDemo180(packages, allItems, 20, excludedIds);
   }
 
   root.useDemoExcoba = (datasetOverride = null) => {
@@ -284,11 +287,12 @@
     const packages = raw.packages || [];
     const allItems = raw.items || [];
     const byId = new Map(allItems.map(it => [String(it.id), it]));
-    // Aislamiento estricto por versión del banco: nunca recalificar respuestas de v3/anteriores contra reactivos nuevos con el mismo ID
+    // Aislamiento estricto por versión del banco + exclusión inicial de dominadas en pool 180
     const saved = loadVersionedSession(storage, bankVersion);
     const archivedSessions = ref(collectArchivedSessions(storage, bankVersion));
+    const initMastery = loadVersionMastery(storage, bankVersion, byId);
 
-    const demo180Items = ref(restoreDemo180(saved?.demo180Ids, packages, allItems, byId));
+    const demo180Items = ref(restoreDemo180(saved?.demo180Ids, packages, allItems, byId, initMastery.masteredIds));
     const demo180Topics = () => packages.filter(p => !p.isOriginal).map(p => ({
       ref: String(p.id),
       prefix: p.prefix,
@@ -445,83 +449,55 @@
       if (intervalId) { clearInterval(intervalId); intervalId = null; }
       persistSession();
     }
+    const mastery = createMasteryController({
+      Vue: root.Vue, storage, bankVersion, allItems, byId, sessionItems,
+      activeSubjectGroup, selectionMode, selectedTopicRef,
+    });
+    const { readIds, masteredIds, poolMastery, masteredList, markRead, toggleMastered, unmasterItems, resetMastered, topicStatsFor, itemMasteryStatus } = mastery;
+    if (currentItem.value) markRead(currentItem.value.id);
+
     function resetSessionState() {
-      currentIndex.value = 0;
-      answers.value = {};
-      showResults.value = false;
-      hasFinished.value = false;
-      frozenResults.value = null;
-      elapsedSeconds.value = 0;
+      currentIndex.value = 0; answers.value = {}; showResults.value = false; hasFinished.value = false;
+      frozenResults.value = null; elapsedSeconds.value = 0;
+      if (currentItem.value) markRead(currentItem.value.id);
       persistSession();
     }
     function regenerateDemo180() {
-      demo180Items.value = buildRandomDemo180(packages, allItems, 20);
-      selectionMode.value = 'subject';
-      selectedSubjectKey.value = 'DEMO180';
-      selectedTopicRef.value = '';
+      demo180Items.value = buildRandomDemo180(packages, allItems, 20, masteredIds.value);
+      selectionMode.value = 'subject'; selectedSubjectKey.value = 'DEMO180'; selectedTopicRef.value = '';
       resetSessionState();
     }
     function selectSubjectGroup(key, topicRef = '') {
       const grp = subjectGroups.find(g => g.key === key) || subjectGroups[0];
       if (!grp) return;
-      selectionMode.value = 'subject';
-      selectedSubjectKey.value = grp.key;
-      selectedPackageId.value = grp.packageIds[0] ?? null;
-      selectedTopicRef.value = String(topicRef || '');
+      selectionMode.value = 'subject'; selectedSubjectKey.value = grp.key;
+      selectedPackageId.value = grp.packageIds[0] ?? null; selectedTopicRef.value = String(topicRef || '');
       resetSessionState();
     }
     function selectPackage(pkgId, topicRef = null) {
       const idNum = Number(pkgId);
-      selectionMode.value = 'package';
-      selectedPackageId.value = idNum;
+      selectionMode.value = 'package'; selectedPackageId.value = idNum;
       const pkg = packages.find(p => p.id === idNum);
       const owner = subjectGroups.find(g => g.key !== 'ALL' && g.packageIds.includes(idNum));
       if (owner) selectedSubjectKey.value = owner.key;
-      if (topicRef !== null) selectedTopicRef.value = String(topicRef);
-      else selectedTopicRef.value = pkg?.isOriginal ? '' : (pkg?.topics?.[0]?.ref ?? '');
+      selectedTopicRef.value = topicRef !== null ? String(topicRef) : (pkg?.isOriginal ? '' : (pkg?.topics?.[0]?.ref ?? ''));
       resetSessionState();
     }
-    function selectTopic(topicRef) {
-      selectedTopicRef.value = String(topicRef || '');
-      resetSessionState();
-    }
-    function setAnswer(itemId, value) {
-      answers.value = { ...answers.value, [itemId]: value };
-      persistSession();
-    }
+    function selectTopic(topicRef) { selectedTopicRef.value = String(topicRef || ''); resetSessionState(); }
+    function setAnswer(itemId, value) { answers.value = { ...answers.value, [itemId]: value }; markRead(itemId); persistSession(); }
     function goTo(index) {
       if (index >= 0 && index < sessionItems.value.length) {
-        currentIndex.value = index;
-        persistSession();
+        currentIndex.value = index; markRead(sessionItems.value[index]?.id); persistSession();
       }
     }
     function finish() {
       if (intervalId) { clearInterval(intervalId); intervalId = null; }
-      const snap = resultsSummary.value;
-      frozenResults.value = {
-        totalCorrect: snap.totalCorrect,
-        totalWrong: snap.totalWrong,
-        totalQuestions: snap.totalQuestions,
-        percentage: snap.percentage,
-        elapsedSeconds: elapsedSeconds.value,
-        activeTitle: activeTitle.value,
-        finishedAt: new Date().toISOString(),
-      };
-      hasFinished.value = true;
-      showResults.value = true;
-      persistSession();
+      const { totalCorrect, totalWrong, totalQuestions, percentage } = resultsSummary.value;
+      frozenResults.value = { totalCorrect, totalWrong, totalQuestions, percentage, elapsedSeconds: elapsedSeconds.value, activeTitle: activeTitle.value, finishedAt: new Date().toISOString() };
+      hasFinished.value = true; showResults.value = true; persistSession();
     }
-
-    function formatStageLabel(stage) {
-      const s = String(stage || '').trim();
-      const map = {
-        'EDUCACIÓN PRIMARIA': 'Primaria',
-        'EDUCACIÓN SECUNDARIA': 'Secundaria',
-        'BACHILLERATO': 'Bachillerato',
-        'EXAMEN DEMOSTRATIVO': 'Examen Demostrativo',
-      };
-      return map[s.toUpperCase()] || s || 'General';
-    }
+    const STAGE_LABELS = { 'EDUCACIÓN PRIMARIA': 'Primaria', 'EDUCACIÓN SECUNDARIA': 'Secundaria', 'BACHILLERATO': 'Bachillerato', 'EXAMEN DEMOSTRATIVO': 'Examen Demostrativo' };
+    const formatStageLabel = stage => STAGE_LABELS[String(stage || '').trim().toUpperCase()] || String(stage || '').trim() || 'General';
 
     const resultsSummary = computed(() => {
       const byGroup = new Map();
@@ -569,8 +545,10 @@
       selectionMode, selectedSubjectKey, selectedPackageId, selectedTopicRef,
       sessionItems, currentIndex, currentItem, totalCount, answeredCount,
       answers, showResults, hasFinished, elapsedSeconds, elapsedFormatted,
+      readIds, masteredIds, poolMastery, masteredList,
       timeLimitSeconds, remainingSeconds, clockStatus, resultsSummary,
       startClock, stopClock, selectSubjectGroup, regenerateDemo180, selectPackage, selectTopic, setAnswer, goTo,
+      markRead, toggleMastered, unmasterItems, resetMastered, topicStatsFor, itemMasteryStatus,
       prev: () => goTo(currentIndex.value - 1),
       next: () => goTo(currentIndex.value + 1),
       finish, resetSessionState, persistSession,

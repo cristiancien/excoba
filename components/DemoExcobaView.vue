@@ -136,11 +136,23 @@
               </button>
             </div>
 
-            <div v-if="demo.hasFinished" class="demo-head-right">
-              <button v-if="demo.resultsSummary.totalWrong > 0" type="button" class="demo-mini-btn" :class="{ active: onlyWrongMode }" @click="toggleWrongFilter">
-                {{ onlyWrongMode ? 'Todas' : `Equivocadas (${demo.resultsSummary.totalWrong})` }}
+            <div class="demo-head-right">
+              <button
+                type="button"
+                class="demo-wa-pill"
+                :class="itemStatus"
+                @click="demo.toggleMastered(item.id)"
+                :title="itemStatus === 'mastered' ? 'Marcada como dominada (✓✓). Clic para desmarcar y volver a verla en el pool.' : 'Leída (✓). Clic para marcar como dominada (✓✓) y excluirla del pool aleatorio de 180.'"
+              >
+                <span class="wa-svg" v-html="itemStatus === 'mastered' ? WA_DOUBLE_SVG : WA_SINGLE_SVG"></span>
+                <span>{{ itemStatus === 'mastered' ? 'Dominada' : 'Leída' }}</span>
               </button>
-              <button type="button" class="demo-mini-btn" @click="demo.showResults = true">Resumen</button>
+              <template v-if="demo.hasFinished">
+                <button v-if="demo.resultsSummary.totalWrong > 0" type="button" class="demo-mini-btn" :class="{ active: onlyWrongMode }" @click="toggleWrongFilter">
+                  {{ onlyWrongMode ? 'Todas' : `Equivocadas (${demo.resultsSummary.totalWrong})` }}
+                </button>
+                <button type="button" class="demo-mini-btn" @click="demo.showResults = true">Resumen</button>
+              </template>
             </div>
           </div>
 
@@ -180,6 +192,16 @@
             <div v-if="item.explanation" class="demo-review-exp" v-latex="item.explanation"></div>
           </div>
         </template>
+
+        <template v-else>
+          <div class="demo-perfect-box">
+            ¡Dominaste todas las preguntas disponibles en este pool! Usa ✎ para editar qué preguntas volver a ver o ↺ para resetear.
+          </div>
+          <div class="demo-actions">
+            <button type="button" class="demo-mbtn demo-cyan-btn" @click="masteryModalOpen = true">✎ Editar dominadas</button>
+            <button type="button" class="demo-mbtn" @click="onResetMastered">↺ Resetear dominadas</button>
+          </div>
+        </template>
       </section>
 
       <aside class="demo-sidebar">
@@ -189,21 +211,36 @@
           <button type="button" class="demo-nav-btn" :disabled="!canStep(1)" @click="step(1)" title="Siguiente">►</button>
         </div>
 
+        <div class="demo-mastery-bar">
+          <span class="demo-mastery-badge" :title="poolBadgeTooltip">
+            <span class="wa-svg" v-html="WA_DOUBLE_SVG"></span>
+            {{ demo.poolMastery.mastered }}/{{ demo.poolMastery.total }}
+          </span>
+          <div class="demo-mastery-acts">
+            <button type="button" class="demo-icon-btn" @click="masteryModalOpen = true" title="Editar exactamente cuáles dominadas volver a ver">✎</button>
+            <button type="button" class="demo-icon-btn" :disabled="demo.poolMastery.mastered === 0" @click="onResetMastered" title="Resetear dominadas de este pool">↺</button>
+          </div>
+        </div>
+
         <div ref="gridRef" class="demo-grid">
           <button
             v-for="entry in visibleGridItems"
             :key="entry.item.id"
             type="button"
             class="demo-gbtn"
-            :class="{
-              cur: entry.idx === demo.currentIndex,
-              ans: !demo.hasFinished && demo.isAnswered(entry.item),
-              ok: demo.hasFinished && demo.isCorrect(entry.item),
-              bad: demo.hasFinished && !demo.isCorrect(entry.item),
-            }"
+            :class="[
+              {
+                cur: entry.idx === demo.currentIndex,
+                ans: !demo.hasFinished && demo.isAnswered(entry.item),
+                ok: demo.hasFinished && demo.isCorrect(entry.item),
+                bad: demo.hasFinished && !demo.isCorrect(entry.item),
+              },
+              'st-' + demo.itemMasteryStatus(entry.item),
+            ]"
+            :title="gridItemTooltip(entry)"
             @click="jump(entry.idx)"
           >
-            {{ entry.idx + 1 }}
+            {{ entry.idx + 1 }}<span v-if="demo.itemMasteryStatus(entry.item) !== 'unread'" class="gbtn-wa">{{ demo.itemMasteryStatus(entry.item) === 'mastered' ? '✓✓' : '✓' }}</span>
           </button>
         </div>
         <div class="demo-status-line">
@@ -218,6 +255,7 @@
     </main>
 
     <DemoExcobaTools :modal="activeModal" :calc-open="calcOpen" :form-open="formOpen" @close-modal="activeModal = ''" @close-calc="calcOpen = false" @close-form="formOpen = false" />
+    <DemoMasteryModal :open="masteryModalOpen" :items="demo.masteredList" :mastered-ids="demo.masteredIds" @close="masteryModalOpen = false" @toggle="id => demo.toggleMastered(id)" @reset-all="onResetMastered(false)" />
   </div>
 </template>
 
@@ -225,6 +263,8 @@
 const { ref, computed, reactive, watch, nextTick, onMounted, onUnmounted } = Vue;
 const { loadModule } = window['vue3-sfc-loader'];
 const sfcOpts = window.__SFC_OPTIONS__;
+const WA_SINGLE_SVG = '<svg viewBox="0 0 16 12" width="13" height="10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M2 6.5L5.5 10L13.5 2"/></svg>';
+const WA_DOUBLE_SVG = '<svg viewBox="0 0 20 12" width="16" height="10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M1.5 6.5L5 10L13 2M7 6.5L10.5 10L18.5 2"/></svg>';
 
 const STAGE_SHORT = {
   'EDUCACIÓN PRIMARIA': 'Primaria',
@@ -237,6 +277,7 @@ export default {
   components: {
     DemoExcobaStage: Vue.defineAsyncComponent(() => loadModule('./components/DemoExcobaStage.vue', sfcOpts)),
     DemoExcobaTools: Vue.defineAsyncComponent(() => loadModule('./components/DemoExcobaTools.vue', sfcOpts)),
+    DemoMasteryModal: Vue.defineAsyncComponent(() => loadModule('./components/DemoMasteryModal.vue', sfcOpts)),
   },
   emits: ['switch-classic'],
   setup() {
@@ -248,10 +289,31 @@ export default {
     const showMetaDetail = ref(false);
     const showItemReview = ref(false);
     const showArchivedNotice = ref(true);
+    const masteryModalOpen = ref(false);
     const onlyWrongMode = ref(false);
     const gridRef = ref(null);
     const stageRef = ref(null);
     const item = computed(() => demo.currentItem);
+    const itemStatus = computed(() => demo.itemMasteryStatus(item.value));
+    const poolBadgeTooltip = computed(() => {
+      const p = demo.poolMastery;
+      const curTopic = item.value ? demo.topicStatsFor(item.value) : null;
+      const base = `Dominadas en este pool: ${p.mastered}/${p.total} (faltan ${p.remaining} por dominar)`;
+      return curTopic && curTopic.total !== p.total ? `${base} · Tema actual: ${curTopic.mastered}/${curTopic.total} ✓✓` : base;
+    });
+    const gridItemTooltip = entry => {
+      const it = entry.item;
+      const ts = demo.topicStatsFor(it);
+      const st = demo.itemMasteryStatus(it);
+      const stTxt = st === 'mastered' ? '✓✓ Dominada' : (st === 'read' ? '✓ Leída' : 'Sin leer');
+      const topicTxt = it.isOriginal ? `${it.subject} (Interactivo)` : `Tema ${it.topicRef}: ${it.topicTitle}`;
+      return `#${entry.idx + 1} · ${topicTxt} · Faltan ${ts.remaining}/${ts.total} por dominar (${ts.mastered}/${ts.total} ✓✓) · ${stTxt}`;
+    };
+    const onResetMastered = (scopeOnly = true) => {
+      const scope = scopeOnly && demo.poolMastery.scope !== 'pool180';
+      demo.resetMastered(scope);
+      if (!scopeOnly) masteryModalOpen.value = false;
+    };
 
     const shortStageLabel = computed(() => {
       const st = String(item.value?.stage || '').trim().toUpperCase();
@@ -401,8 +463,9 @@ export default {
     });
 
     return {
-      demo, item, shortStageLabel, hasNumericFormatHint, clockTooltip,
-      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, showArchivedNotice, onlyWrongMode, gridRef, stageRef, visibleGridItems,
+      demo, item, itemStatus, poolBadgeTooltip, gridItemTooltip, onResetMastered, WA_SINGLE_SVG, WA_DOUBLE_SVG,
+      shortStageLabel, hasNumericFormatHint, clockTooltip,
+      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, showArchivedNotice, masteryModalOpen, onlyWrongMode, gridRef, stageRef, visibleGridItems,
       canStep, toggleModal, onSubjectChange, onReshuffleDemo, onTopicChange, restartBlock, openGradedItem,
       reviewWrongOnly, reviewFullGraded, toggleWrongFilter, step, jump, onTouchStart, onTouchEnd,
     };
@@ -461,7 +524,20 @@ export default {
 .demo-nav-btn:disabled{opacity:.35;cursor:default}
 .demo-nav-num{font-weight:700;font-size:12px;color:#fff}
 .demo-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;flex:1;min-height:0;overflow-y:auto;align-content:start;padding-right:2px}
-.demo-gbtn{background:#262d3a;color:#d1d5db;border:1px solid #414b5e;border-radius:3px;padding:4px 0;font-size:10.5px;font-weight:700;cursor:pointer}
+.demo-gbtn{position:relative;background:#262d3a;color:#d1d5db;border:1px solid #414b5e;border-radius:3px;padding:6px 1px 3px;font-size:10px;font-weight:700;cursor:pointer}
+.demo-gbtn.st-mastered{border-color:#0284c7}
+.gbtn-wa{position:absolute;top:0;right:2px;font-size:7px;line-height:1;letter-spacing:-1.5px;color:#94a3b8}
+.demo-gbtn.st-mastered .gbtn-wa{color:#38bdf8}
+.demo-mastery-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;background:#0d1016;border:1px solid #263142;border-radius:4px;padding:3px 6px;flex-shrink:0}
+.demo-mastery-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#38bdf8}
+.demo-mastery-acts{display:flex;gap:3px}
+.demo-icon-btn{background:#1e2533;color:#cbd5e1;border:1px solid #3f4b5e;border-radius:3px;width:21px;height:20px;font-size:11px;line-height:1;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.demo-icon-btn:hover:not(:disabled){border-color:#38bdf8;color:#fff}
+.demo-icon-btn:disabled{opacity:.35;cursor:default}
+.demo-wa-pill{display:inline-flex;align-items:center;gap:4px;background:#1c2330;color:#94a3b8;border:1px solid #475569;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer}
+.demo-wa-pill.mastered{background:#092638;border-color:#38bdf8;color:#7dd3fc}
+.demo-wa-pill:hover{border-color:#38bdf8}
+.wa-svg{display:inline-flex;align-items:center}
 .demo-gbtn.ans,.demo-gbtn.ok{background:#0e4f43;border-color:#00d8b3;color:#fff}
 .demo-gbtn.bad{background:#5c161b;border-color:#f87171;color:#fecaca}
 .demo-gbtn.cur{border-color:#ffc12b;color:#ffc12b;background:#2f260c;box-shadow:inset 0 0 0 1px #ffc12b}
