@@ -16,24 +16,46 @@
     return s?.byVersion && typeof s.byVersion === 'object' ? s : { schema: 1, byVersion: {} };
   }
 
-  function loadVersionMastery(storage, bankVersion, byId) {
-    const entry = readMasteryStore(storage).byVersion?.[String(bankVersion || '')];
+  function loadVersionMastery(storage, bankVersion, byId, getFp = null) {
+    const ver = String(bankVersion || '');
+    const store = readMasteryStore(storage);
+    let entry = store.byVersion?.[ver];
+    let isCarryover = false;
+    if (!entry && ver.startsWith('web-demoexcoba-v4-')) {
+      const candidates = Object.entries(store.byVersion || {})
+        .filter(([k, v]) => k.startsWith('web-demoexcoba-v4-') && v && typeof v === 'object')
+        .sort((a, b) => String(b[1].updatedAt || '').localeCompare(String(a[1].updatedAt || '')));
+      if (candidates.length) { entry = candidates[0][1]; isCarryover = true; }
+    }
     const readIds = new Set(), masteredIds = new Set();
     if (entry && typeof entry === 'object') {
-      for (const id of (entry.readIds || [])) { if (!byId || byId.has(String(id))) readIds.add(String(id)); }
+      const savedFps = entry.fp && typeof entry.fp === 'object' ? entry.fp : null;
+      const keepId = id => {
+        const sid = String(id);
+        const it = byId ? byId.get(sid) : null;
+        if (byId && !it) return false;
+        if (!isCarryover || !getFp || !savedFps || !savedFps[sid]) return true;
+        return savedFps[sid] === getFp(it);
+      };
+      for (const id of (entry.readIds || [])) { if (keepId(id)) readIds.add(String(id)); }
       for (const id of (entry.masteredIds || [])) {
-        if (!byId || byId.has(String(id))) { masteredIds.add(String(id)); readIds.add(String(id)); }
+        if (keepId(id)) { masteredIds.add(String(id)); readIds.add(String(id)); }
       }
     }
     return { readIds, masteredIds };
   }
 
-  function writeVersionMastery(storage, bankVersion, readIds, masteredIds) {
+  function writeVersionMastery(storage, bankVersion, readIds, masteredIds, byId = null, getFp = null) {
     try {
       const ver = String(bankVersion || '');
       const store = readMasteryStore(storage);
       store.schema = 1;
-      store.byVersion[ver] = { readIds: [...readIds], masteredIds: [...masteredIds], updatedAt: new Date().toISOString() };
+      const fp = {};
+      if (byId && getFp) {
+        for (const id of readIds) { const it = byId.get(String(id)); if (it) fp[id] = getFp(it); }
+        for (const id of masteredIds) { const it = byId.get(String(id)); if (it) fp[id] = getFp(it); }
+      }
+      store.byVersion[ver] = { readIds: [...readIds], masteredIds: [...masteredIds], fp, updatedAt: new Date().toISOString() };
       storage?.setItem?.(MASTERY_STORAGE_KEY, JSON.stringify(store));
     } catch (_) {}
   }
@@ -63,13 +85,13 @@
     return masteredIds.has(id) ? 'mastered' : (readIds.has(id) ? 'read' : 'unread');
   }
 
-  function createMasteryController({ Vue, storage, bankVersion, allItems, byId, sessionItems, activeSubjectGroup, selectionMode, selectedTopicRef }) {
+  function createMasteryController({ Vue, storage, bankVersion, allItems, byId, getFp = null, onFirstPersist = null, sessionItems, activeSubjectGroup, selectionMode, selectedTopicRef }) {
     const { ref, computed } = Vue;
-    const init = loadVersionMastery(storage, bankVersion, byId);
+    const init = loadVersionMastery(storage, bankVersion, byId, getFp);
     const readIds = ref(init.readIds);
     const masteredIds = ref(init.masteredIds);
     const temarioPool = allItems.filter(it => !it.isOriginal);
-    const persist = () => writeVersionMastery(storage, bankVersion, readIds.value, masteredIds.value);
+    const persist = () => writeVersionMastery(storage, bankVersion, readIds.value, masteredIds.value, byId, getFp);
 
     const markRead = itemId => {
       const id = String(itemId || '');
@@ -85,6 +107,7 @@
       if (target) { nextM.add(id); nextR.add(id); } else nextM.delete(id);
       masteredIds.value = nextM; readIds.value = nextR;
       persist();
+      if (onFirstPersist) onFirstPersist();
     };
     const unmasterItems = ids => {
       const rem = new Set((ids || []).map(String));

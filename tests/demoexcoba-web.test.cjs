@@ -310,6 +310,27 @@ test('useTheme and useDemoExcoba persist same-version progress and isolate sessi
   assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === env1.ctx.EXCOBA_DEMO_TEMARIO.version));
   assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === 'legacy-pre-v4' && s.hasFinished));
   assert.ok(storage.getItem('excoba_demo_session_v1'), 'Legacy session must remain preserved in storage');
+
+  // Within v4 minor updates, unchanged questions carry over progress automatically while changed questions are isolated
+  const changedId = demoSameVer.sessionItems.value[0].id;
+  demoSameVer.resetSessionState();
+  demoSameVer.selectSubjectGroup('Matemáticas', '2.2.3');
+  const unchangedItem = demoSameVer.sessionItems.value[3];
+  demoSameVer.setAnswer(unchangedItem.id, { text: String(unchangedItem.numericValue ?? unchangedItem.expectedText) });
+  demoSameVer.toggleMastered(unchangedItem.id, true);
+  demoSameVer.elapsedSeconds.value = 111;
+  demoSameVer.persistSession();
+
+  const minorUpdatedV4 = {
+    ...env2.ctx.EXCOBA_DEMO_TEMARIO,
+    version: 'web-demoexcoba-v4-minorpatch',
+    items: env2.ctx.EXCOBA_DEMO_TEMARIO.items.map(it => it.id === changedId ? { ...it, question: 'Pregunta modificada v4' } : it),
+  };
+  const demoCarry = env2.ctx.useDemoExcoba(minorUpdatedV4);
+  assert.equal(demoCarry.selectedSubjectKey.value, 'Matemáticas');
+  assert.equal(demoCarry.elapsedSeconds.value, 111);
+  assert.deepEqual({ ...demoCarry.answers.value[unchangedItem.id] }, { text: String(unchangedItem.numericValue ?? unchangedItem.expectedText) });
+  assert.equal(demoCarry.itemMasteryStatus(unchangedItem), 'mastered');
 });
 
 test('useDemoExcoba tracks WhatsApp read (1 check) / mastered (2 checks), excludes mastered from random 180 pool, and supports reset/unmaster', () => {

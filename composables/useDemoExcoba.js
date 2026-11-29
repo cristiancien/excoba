@@ -223,20 +223,62 @@
     return s?.byVersion && typeof s.byVersion === 'object' ? s : { schema: 2, byVersion: {} };
   }
 
-  function loadVersionedSession(storage, bankVersion) {
+  function itemFingerprint(it) {
+    if (!it) return '';
+    const s = [it.tipo, it.question || it.promptHtml || '', it.correctAnswer || '', it.expectedText || ''].join('|');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+
+  function loadVersionedSession(storage, bankVersion, byId) {
     const ver = String(bankVersion || '');
-    const entry = readVersionedStore(storage).byVersion?.[ver];
-    if (entry && entry.bankVersion === ver) return entry;
+    const store = readVersionedStore(storage);
+    const exact = store.byVersion?.[ver];
+    if (exact && exact.bankVersion === ver) return exact;
+    // Migra progreso compatible dentro de la misma serie v4 validando huella por reactivo (sin recalificar v3/cambiados)
+    if (ver.startsWith('web-demoexcoba-v4-')) {
+      const prev = Object.entries(store.byVersion || {})
+        .filter(([k, v]) => k.startsWith('web-demoexcoba-v4-') && v && typeof v === 'object')
+        .sort((a, b) => String(b[1].updatedAt || '').localeCompare(String(a[1].updatedAt || '')))[0]?.[1];
+      if (prev) {
+        const fps = prev.answerFingerprints || {};
+        const hasFps = Object.keys(fps).length > 0;
+        const nextAns = {};
+        let changedCount = 0;
+        for (const [k, v] of Object.entries(prev.answers || {})) {
+          const it = byId.get(String(k));
+          if (!it) { changedCount++; continue; }
+          if (!hasFps || !fps[k] || fps[k] === itemFingerprint(it)) nextAns[k] = v;
+          else changedCount++;
+        }
+        if (!(prev.hasFinished && changedCount > 0)) {
+          return { ...prev, answers: nextAns, migratedFrom: prev.bankVersion };
+        }
+      }
+    }
     const legacy = parseStorageJson(storage, DEMO_LEGACY_KEY);
     return legacy?.bankVersion === ver ? legacy : null;
   }
 
-  function writeDemoStorage(storage, bankVersion, payload) {
+  function writeDemoStorage(storage, bankVersion, payload, byId) {
     try {
       const ver = String(bankVersion || '');
       const store = readVersionedStore(storage);
       store.schema = 2;
-      store.byVersion[ver] = { ...payload, schema: 2, bankVersion: ver, updatedAt: new Date().toISOString() };
+      const answerFingerprints = {};
+      if (byId && payload?.answers) {
+        for (const k of Object.keys(payload.answers)) {
+          const it = byId.get(String(k));
+          if (it) answerFingerprints[k] = itemFingerprint(it);
+        }
+      }
+      store.byVersion[ver] = { ...payload, answerFingerprints, schema: 2, bankVersion: ver, updatedAt: new Date().toISOString() };
+      const keys = Object.keys(store.byVersion);
+      if (keys.length > 5) {
+        keys.sort((a, b) => String(store.byVersion[b]?.updatedAt || '').localeCompare(String(store.byVersion[a]?.updatedAt || '')));
+        for (const stale of keys.slice(5)) delete store.byVersion[stale];
+      }
       storage?.setItem?.(DEMO_STORAGE_KEY, JSON.stringify(store));
     } catch (_) {}
   }
@@ -256,10 +298,10 @@
     };
   }
 
-  function collectArchivedSessions(storage, currentVersion) {
-    const ver = String(currentVersion || '');
+  function collectArchivedSessions(storage, currentVersion, migratedFrom = '') {
+    const ver = String(currentVersion || ''), skip = String(migratedFrom || '');
     const out = Object.entries(readVersionedStore(storage).byVersion || {})
-      .filter(([k]) => k !== ver).map(([k, entry]) => summarizeSavedSession(entry, k)).filter(Boolean);
+      .filter(([k]) => k !== ver && k !== skip).map(([k, entry]) => summarizeSavedSession(entry, k)).filter(Boolean);
     const legacy = parseStorageJson(storage, DEMO_LEGACY_KEY);
     if (legacy && legacy.bankVersion !== ver) {
       const legVer = legacy.bankVersion || 'legacy-pre-v4';
@@ -284,13 +326,12 @@
       version: 'empty', totalTopics: 0, reactivosPerTopic: 20, totalReactivos: 0, originalCount: 0, packages: [], items: [],
     };
     const bankVersion = String(raw.version || 'empty');
-    const packages = raw.packages || [];
-    const allItems = raw.items || [];
+    const packages = raw.packages || [], allItems = raw.items || [];
     const byId = new Map(allItems.map(it => [String(it.id), it]));
     // Aislamiento estricto por versión del banco + exclusión inicial de dominadas en pool 180
-    const saved = loadVersionedSession(storage, bankVersion);
-    const archivedSessions = ref(collectArchivedSessions(storage, bankVersion));
-    const initMastery = loadVersionMastery(storage, bankVersion, byId);
+    const saved = loadVersionedSession(storage, bankVersion, byId);
+    const archivedSessions = ref(collectArchivedSessions(storage, bankVersion, saved?.migratedFrom));
+    const initMastery = loadVersionMastery(storage, bankVersion, byId, itemFingerprint);
 
     const demo180Items = ref(restoreDemo180(saved?.demo180Ids, packages, allItems, byId, initMastery.masteredIds));
     const demo180Topics = () => packages.filter(p => !p.isOriginal).map(p => ({
@@ -423,38 +464,25 @@
 
     function persistSession() {
       writeDemoStorage(storage, bankVersion, {
-        activeTitle: activeTitle.value,
-        selectionMode: selectionMode.value,
-        selectedSubjectKey: selectedSubjectKey.value,
-        selectedPackageId: selectedPackageId.value,
-        selectedTopicRef: selectedTopicRef.value,
-        demo180Ids: demo180Items.value.map(it => it.id),
-        currentIndex: currentIndex.value,
-        answers: answers.value,
-        elapsedSeconds: elapsedSeconds.value,
-        hasFinished: hasFinished.value,
-        showResults: showResults.value,
-        frozenResults: frozenResults.value,
-      });
+        activeTitle: activeTitle.value, selectionMode: selectionMode.value, selectedSubjectKey: selectedSubjectKey.value,
+        selectedPackageId: selectedPackageId.value, selectedTopicRef: selectedTopicRef.value,
+        demo180Ids: demo180Items.value.map(it => it.id), currentIndex: currentIndex.value,
+        answers: answers.value, elapsedSeconds: elapsedSeconds.value, hasFinished: hasFinished.value,
+        showResults: showResults.value, frozenResults: frozenResults.value,
+      }, byId);
     }
-
     function startClock() {
       if (intervalId) return;
-      intervalId = setInterval(() => {
-        elapsedSeconds.value += 1;
-        if (elapsedSeconds.value % 5 === 0) persistSession();
-      }, 1000);
+      intervalId = setInterval(() => { elapsedSeconds.value += 1; if (elapsedSeconds.value % 5 === 0) persistSession(); }, 1000);
     }
-    function stopClock() {
-      if (intervalId) { clearInterval(intervalId); intervalId = null; }
-      persistSession();
-    }
+    function stopClock() { if (intervalId) { clearInterval(intervalId); intervalId = null; } persistSession(); }
     const mastery = createMasteryController({
-      Vue: root.Vue, storage, bankVersion, allItems, byId, sessionItems,
-      activeSubjectGroup, selectionMode, selectedTopicRef,
+      Vue: root.Vue, storage, bankVersion, allItems, byId, getFp: itemFingerprint, onFirstPersist: persistSession,
+      sessionItems, activeSubjectGroup, selectionMode, selectedTopicRef,
     });
     const { readIds, masteredIds, poolMastery, masteredList, markRead, toggleMastered, unmasterItems, resetMastered, topicStatsFor, itemMasteryStatus } = mastery;
     if (currentItem.value) markRead(currentItem.value.id);
+    if (!saved || saved.migratedFrom) persistSession();
 
     function resetSessionState() {
       currentIndex.value = 0; answers.value = {}; showResults.value = false; hasFinished.value = false;

@@ -218,7 +218,7 @@
           </span>
           <div class="demo-mastery-acts">
             <button type="button" class="demo-icon-btn" @click="masteryModalOpen = true" title="Editar exactamente cuáles dominadas volver a ver">✎</button>
-            <button type="button" class="demo-icon-btn" :disabled="demo.poolMastery.mastered === 0" @click="onResetMastered" title="Resetear dominadas de este pool">↺</button>
+            <button type="button" class="demo-icon-btn" :disabled="demo.poolMastery.mastered === 0" @click="onResetMastered(true)" title="Resetear dominadas de este pool">↺</button>
           </div>
         </div>
 
