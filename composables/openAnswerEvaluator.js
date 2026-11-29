@@ -117,13 +117,24 @@
     return String(s || '').replace(/\s+/g, '');
   }
 
+  function normalizeDecimalCommas(str) {
+    let s = String(str ?? '');
+    if (!s.includes(',')) return s;
+    // Conserva separadores de miles repetidos (ej. 1,250,000 -> 1250000) antes de normalizar coma decimal
+    s = s.replace(/\b(\d{1,3}(?:,\d{3}){2,})\b/g, m => m.replace(/,/g, ''));
+    // Convierte coma decimal adjunta entre dígitos (ej. 4,25 -> 4.25, -0,75 -> -0.75)
+    return s.replace(/(\d),(\d+)/g, '$1.$2');
+  }
+
   function parseNumericAnswer(raw) {
     const cleaned = cleanMathText(raw, true);
     if (!cleaned) return null;
-    // Extrae valor tras "x=" o texto si hay un único número/expresión
-    const candidate = cleaned.replace(/^[a-z]\s*=\s*/i, '').replace(/%/g, '').trim();
+    // Extrae valor tras "x=" o texto si hay un único número/expresión (aceptando coma decimal 4,25 -> 4.25)
+    const candidate = normalizeDecimalCommas(cleaned.replace(/^[a-z]\s*=\s*/i, '').replace(/%/g, '').trim());
     const direct = evalSafeExpr(candidate);
     if (direct !== null) return direct;
+    // Evita truncar listas o pares separados por coma/punto y coma (ej. "2, 5" -> null)
+    if (/[,;]/.test(candidate)) return null;
     // Extracción regex de número/fracción/potencia simple si el usuario escribió unidades extra
     const m = candidate.match(/([+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+(?:\.\d+)?|\s*\^\s*[+-]?\d+(?:\.\d+)?)?)/);
     return m ? evalSafeExpr(m[1]) : null;
@@ -194,8 +205,12 @@
       if (allMatched) return true;
     }
 
+    // Si la clave esperada es escalar (sin listas ni pares ordenados), acepta coma decimal en la entrada (4,25 -> 4.25)
+    const isExpectedPair = Boolean(em && em[1] && em[4] && !eClean.includes(' y '));
+    const uNormComp = (!isExpectedPair && eParts.length <= 1) ? compactMath(normalizeDecimalCommas(uClean)) : uComp;
+
     // Igualdad sin prefijo "x=" / "m="
-    const uNoVar = uComp.replace(/^[a-z]=/i, '');
+    const uNoVar = uNormComp.replace(/^[a-z]=/i, '');
     const eNoVar = eComp.replace(/^[a-z]=/i, '');
     if (uNoVar === eNoVar) return true;
 
@@ -205,7 +220,7 @@
     if (un !== null && en !== null && numbersMatchRounded(un, en, tol)) return true;
 
     // Equivalencia algebraica por sonda en 4 puntos (ej. 7x + 4x^2 vs 4x^2 + 7x, x/2 - 2 vs 0.5x - 2)
-    if (matchAlgebraicByProbe(uComp, eComp)) return true;
+    if (matchAlgebraicByProbe(uNormComp, eComp)) return true;
 
     return false;
   }

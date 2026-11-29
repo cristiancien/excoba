@@ -144,6 +144,11 @@
             </div>
           </div>
 
+          <div v-if="showArchivedNotice && !demo.answeredCount && !demo.hasFinished && demo.archivedSessions?.length" class="demo-format-hint">
+            <strong>Sesión anterior conservada aparte:</strong> se detectó {{ demo.archivedSessions.length }} intento(s) de una versión previa del banco y se mantuvo aislado sin recalificar contra esta actualización.
+            <button type="button" class="demo-mini-btn" style="margin-left:8px" @click="showArchivedNotice = false">Entendido</button>
+          </div>
+
           <DemoExcobaStage
             :key="item.id"
             :item="item"
@@ -155,7 +160,7 @@
 
           <div class="demo-stage-bottom">
             <div v-if="hasNumericFormatHint" class="demo-format-hint">
-              <strong>Formato:</strong> decimales con punto (redondeo automático a 2 decimales, ej. <code>3.1416 → 3.14</code>), fracciones con <code>/</code> (<code>3/4</code>), potencias con <code>^</code> (<code>x^2</code>, <code>2^3</code>, <code>10^-3</code>) y raíces <code>sqrt(x)</code>.
+              <strong>Formato:</strong> decimales con punto o coma (redondeo automático a 2 decimales, ej. <code>3.1416 → 3.14</code>), fracciones con <code>/</code> (<code>3/4</code>), potencias con <code>^</code> (<code>x^2</code>, <code>2^3</code>, <code>10^-3</code>) y raíces <code>sqrt(x)</code>.
             </div>
             <div class="demo-stage-footer">
               <button type="button" class="demo-mbtn" @click="showItemReview = !showItemReview">
@@ -242,6 +247,7 @@ export default {
     const showFilters = ref(false);
     const showMetaDetail = ref(false);
     const showItemReview = ref(false);
+    const showArchivedNotice = ref(true);
     const onlyWrongMode = ref(false);
     const gridRef = ref(null);
     const stageRef = ref(null);
@@ -396,7 +402,7 @@ export default {
 
     return {
       demo, item, shortStageLabel, hasNumericFormatHint, clockTooltip,
-      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, onlyWrongMode, gridRef, stageRef, visibleGridItems,
+      activeModal, calcOpen, formOpen, showFilters, showMetaDetail, showItemReview, showArchivedNotice, onlyWrongMode, gridRef, stageRef, visibleGridItems,
       canStep, toggleModal, onSubjectChange, onReshuffleDemo, onTopicChange, restartBlock, openGradedItem,
       reviewWrongOnly, reviewFullGraded, toggleWrongFilter, step, jump, onTouchStart, onTouchEnd,
     };

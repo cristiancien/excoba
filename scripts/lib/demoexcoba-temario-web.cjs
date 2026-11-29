@@ -22,6 +22,7 @@ const TEMARIO_PACKAGES = Object.freeze([
 
 const REACTIVOS_PER_TOPIC = 20;
 const MATH_PREFIXES = new Set(['1.2', '2.2', '3.2']);
+const isPhysicsTopic = (prefix, ref) => prefix === '3.3' || /^2\.3\.2\b/.test(String(ref || ''));
 
 function computeVersion(sourceBytes) {
   const hash = crypto.createHash('sha256').update(sourceBytes);
@@ -77,8 +78,8 @@ function buildTemarioWebBank(sourcePath = path.join(__dirname, '..', '..', 'data
         throw new Error(`Pregunta duplicada detectada en ${code} (${ref}): ${built.question}`);
       }
       globalSeenQ.add(qKey);
-      if (isMath && built.tipo !== 7) {
-        throw new Error(`Reactivo de Matemáticas ${code} debe ser tipo 7 (es ${built.tipo})`);
+      if ((isMath || isPhysicsTopic(prefix, ref)) && built.tipo !== 7) {
+        throw new Error(`Reactivo de Matemáticas/Física ${code} debe ser tipo 7 (es ${built.tipo})`);
       }
       if (FORBIDDEN_RE.test(JSON.stringify(built))) {
         throw new Error(`Patrón prohibido detectado en ${code} (${ref})`);

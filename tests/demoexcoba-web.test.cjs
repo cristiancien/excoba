@@ -160,10 +160,13 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   // Grade one item of each type across Temario items (non-original)
   const temarioItems = env.ctx.EXCOBA_DEMO_TEMARIO.items.filter(i => !i.isOriginal);
   assert.equal(temarioItems.length, 2520);
-  // All 1,000 Math Temario items (packages 171, 173, 176) must be open input box (tipo 7)
+  // All 1,000 Math Temario items (171, 173, 176) and all 240 Physics Temario items (2.3.2.* in 174 + all 177) must be tipo 7
   const mathItems = temarioItems.filter(i => [171, 173, 176].includes(i.packageId));
   assert.equal(mathItems.length, 1000);
   assert.ok(mathItems.every(i => i.tipo === 7), 'Every Mathematics Temario item must be open input box (tipo 7)');
+  const physicsItems = temarioItems.filter(i => i.packageId === 177 || /^2\.3\.2\b/.test(i.topicRef));
+  assert.equal(physicsItems.length, 240);
+  assert.ok(physicsItems.every(i => i.tipo === 7 && Number.isFinite(Number(i.numericValue))), 'Every Physics Temario item must be open input box (tipo 7) with numericValue');
 
   const t7 = temarioItems.find(i => i.tipo === 7 && Number.isFinite(i.numericValue));
   const t7Alg = mathItems.find(i => i.numericValue === null);
@@ -186,6 +189,16 @@ test('useDemoExcoba serves 70 original unique items + 20 reactivos per topic acr
   assert.equal(utils.matchOpenMathExpression('54x + 63', '(9)(6 x + 7)'), true);
   assert.equal(utils.matchOpenMathExpression('  no  ', 'No.'), true);
   assert.equal(utils.matchOpenMathExpression('999', '4 x^2 + 7 x'), false);
+  // Decimal comma must normalize to 4.25 (never truncated to 4)
+  assert.equal(utils.parseNumericAnswer('4,25'), 4.25);
+  assert.equal(utils.parseNumericAnswer('-0,75'), -0.75);
+  assert.equal(utils.matchOpenMathExpression('4,25', '4.25'), true);
+  assert.equal(utils.matchOpenMathExpression('4,25', '4'), false);
+  const decOpenItem = { isOriginal: false, tipo: 7, numericValue: 4.25, expectedText: '4.25', correctAnswer: '4.25', tolerance: 0.01 };
+  const intOpenItem = { isOriginal: false, tipo: 7, numericValue: 4, expectedText: '4', correctAnswer: '4', tolerance: 0.01 };
+  assert.equal(utils.gradeDemoItem(decOpenItem, { text: '4,25' }), true);
+  assert.equal(utils.gradeDemoItem(intOpenItem, { text: '4,25' }), false);
+
   // Automatic rounding to 2 decimals + power (^) syntax support
   assert.equal(utils.parseNumericAnswer('2^3'), 8);
   assert.equal(utils.parseNumericAnswer('10^-2'), 0.01);
@@ -254,7 +267,7 @@ test('App.vue switches cleanly between classic (11,300) and DemoExcoba replica m
   assert.equal(storage.getItem('excoba_ui_mode_v1'), 'classic');
 });
 
-test('useTheme and useDemoExcoba persist theme and exact session progress across reloads and version updates', () => {
+test('useTheme and useDemoExcoba persist same-version progress and isolate sessions across colliding bank versions', () => {
   const storage = memoryStorage();
   const env1 = loadDemoEnv(storage);
   const theme1 = env1.ctx.useTheme();
@@ -269,19 +282,31 @@ test('useTheme and useDemoExcoba persist theme and exact session progress across
   const activeItem = demo1.currentItem.value;
   demo1.setAnswer(activeItem.id, { text: '42' });
   demo1.elapsedSeconds.value = 325;
-  demo1.persistSession();
+  demo1.finish();
 
-  // Simulate page reload after a pushed update (different dataset version, same localStorage)
+  // Same-version reload restores finished state, answers, selection, elapsed, and theme cleanly
   const env2 = loadDemoEnv(storage);
   const theme2 = env2.ctx.useTheme();
   assert.equal(theme2.isDarkMode.value, true, 'Theme must persist across reload');
+  const demoSameVer = env2.ctx.useDemoExcoba();
+  assert.equal(demoSameVer.selectedSubjectKey.value, 'Matemáticas');
+  assert.equal(demoSameVer.selectedTopicRef.value, '2.2.3');
+  assert.equal(demoSameVer.currentIndex.value, 7);
+  assert.equal(demoSameVer.currentItem.value.id, activeItem.id);
+  assert.deepEqual(demoSameVer.answers.value[activeItem.id], { text: '42' });
+  assert.equal(demoSameVer.elapsedSeconds.value, 325);
+  assert.equal(demoSameVer.hasFinished.value, true);
 
-  const updatedDataset = { ...env2.ctx.EXCOBA_DEMO_TEMARIO, version: 'web-demoexcoba-v99-pushed' };
-  const demo2 = env2.ctx.useDemoExcoba(updatedDataset);
-  assert.equal(demo2.selectedSubjectKey.value, 'Matemáticas');
-  assert.equal(demo2.selectedTopicRef.value, '2.2.3');
-  assert.equal(demo2.currentIndex.value, 7);
-  assert.equal(demo2.currentItem.value.id, activeItem.id);
-  assert.deepEqual(demo2.answers.value[activeItem.id], { text: '42' });
-  assert.equal(demo2.elapsedSeconds.value, 325);
+  // Legacy unversioned v3 attempt in excoba_demo_session_v1 with colliding IDs must NEVER be re-graded against a new bank version
+  storage.setItem('excoba_demo_session_v1', JSON.stringify({
+    schema: 1, selectedSubjectKey: 'DEMO180', hasFinished: true, showResults: true,
+    answers: { [activeItem.id]: { text: 'v3-old-answer' } }, elapsedSeconds: 90,
+  }));
+  const updatedDataset = { ...env2.ctx.EXCOBA_DEMO_TEMARIO, version: 'web-demoexcoba-v99-new-questions' };
+  const demoNewVer = env2.ctx.useDemoExcoba(updatedDataset);
+  assert.equal(demoNewVer.hasFinished.value, false);
+  assert.equal(demoNewVer.answers.value[activeItem.id], undefined, 'Old-version answers must not be re-graded against new questions');
+  assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === env1.ctx.EXCOBA_DEMO_TEMARIO.version));
+  assert.ok(demoNewVer.archivedSessions.value.some(s => s.bankVersion === 'legacy-pre-v4' && s.hasFinished));
+  assert.ok(storage.getItem('excoba_demo_session_v1'), 'Legacy session must remain preserved in storage');
 });

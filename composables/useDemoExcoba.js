@@ -87,29 +87,29 @@
 
   function formatAnswerPreview(item, answer) {
     if (!item || answer == null) return 'Sin responder';
+    if (item.tipo === 5) {
+      const map = answer.map || {};
+      if (!Object.keys(map).length) return 'Sin responder';
+      return (item.categories || []).map(c => `${c.title}: ${(item.statements || []).filter(s => map[s.id] === c.id).map(s => s.text).join('; ') || '—'}`).join(' | ');
+    }
+    if (item.tipo === 6) {
+      const seq = Array.isArray(answer.seq) ? answer.seq : [];
+      const sep = item.isOriginal ? ' ' : ' → ';
+      return seq.length ? seq.map((id, i) => `${i + 1}. ${(item.sentences || []).find(s => s.id === id)?.text || id}`).join(sep) : 'Sin responder';
+    }
+    if (item.tipo === 12) {
+      const rows = (item.rows || []).map(r => `${r.prompt} → ${answer.rows?.[r.key] || '—'}`);
+      return Object.values(answer.rows || {}).some(Boolean) ? rows.join(' | ') : 'Sin responder';
+    }
     if (item.isOriginal) {
       if (item.tipo === 4 || item.tipo === 23) {
         const vals = (item.tokens || []).map(t => answer.tokens?.[t.id] || '—');
         return vals.some(v => v !== '—') ? vals.join(' | ') : 'Sin responder';
       }
-      if (item.tipo === 5) {
-        const map = answer.map || {};
-        if (!Object.keys(map).length) return 'Sin responder';
-        return (item.categories || []).map(c => `${c.title}: ${(item.statements || []).filter(s => map[s.id] === c.id).map(s => s.text).join('; ') || '—'}`).join(' | ');
-      }
-      if (item.tipo === 6) {
-        const seq = Array.isArray(answer.seq) ? answer.seq : [];
-        return seq.length ? seq.map((id, i) => `${i + 1}. ${(item.sentences || []).find(s => s.id === id)?.text || id}`).join(' ') : 'Sin responder';
-      }
-      if (item.tipo === 12) {
-        const rows = (item.rows || []).map(r => `${r.prompt} → ${answer.rows?.[r.key] || '—'}`);
-        return Object.values(answer.rows || {}).some(Boolean) ? rows.join(' | ') : 'Sin responder';
-      }
       if ([3, 16, 18, 19, 24].includes(item.tipo)) {
         const picked = Array.isArray(answer.picked) ? answer.picked : [];
         if (!picked.length) return 'Sin responder';
-        if (item.areas) return picked.map(id => item.areas.find(a => a.id === id)?.title || id).join(' | ');
-        return `${picked.length} frase(s) seleccionada(s)`;
+        return item.areas ? picked.map(id => item.areas.find(a => a.id === id)?.title || id).join(' | ') : `${picked.length} frase(s) seleccionada(s)`;
       }
       if (item.fields) {
         const vals = item.fields.map(f => {
@@ -128,24 +128,23 @@
       const opt = (item.options || []).find(o => o.id === answer.optionId);
       return opt ? `${opt.id}) ${opt.text}` : 'Sin responder';
     }
-    if (item.tipo === 5) {
-      const map = answer.map || {};
-      if (!Object.keys(map).length) return 'Sin responder';
-      return (item.categories || []).map(c => `${c.title}: ${(item.statements || []).filter(s => map[s.id] === c.id).map(s => s.text).join('; ') || '—'}`).join(' | ');
-    }
-    if (item.tipo === 6) {
-      const seq = Array.isArray(answer.seq) ? answer.seq : [];
-      return seq.length ? seq.map((id, i) => `${i + 1}. ${(item.sentences || []).find(s => s.id === id)?.text || id}`).join(' → ') : 'Sin responder';
-    }
-    if (item.tipo === 12) {
-      const rows = (item.rows || []).map(r => `${r.prompt} → ${answer.rows?.[r.key] || '—'}`);
-      return Object.values(answer.rows || {}).some(Boolean) ? rows.join(' | ') : 'Sin responder';
-    }
     return 'Sin responder';
   }
 
   function gradeDemoItem(item, answer) {
     if (!item || answer == null) return false;
+    if (item.tipo === 5) {
+      const map = answer.map || {};
+      return (item.statements || []).length > 0 && item.statements.every(s => map[s.id] === s.category);
+    }
+    if (item.tipo === 6) {
+      const seq = Array.isArray(answer.seq) ? answer.seq : [];
+      return seq.length === (item.sentences || []).length && seq.every((id, i) => id === item.sentences[i].id);
+    }
+    if (item.tipo === 12) {
+      const map = answer.rows || {};
+      return (item.rows || []).length > 0 && item.rows.every(r => String(map[r.key] || '').trim().toLowerCase() === r.expected.trim().toLowerCase());
+    }
     if (item.isOriginal) {
       if (item.tipo === 4 || item.tipo === 23) {
         const map = answer.tokens || {};
@@ -154,18 +153,6 @@
           return best && map[t.id] === best.val;
         });
       }
-      if (item.tipo === 5) {
-        const map = answer.map || {};
-        return (item.statements || []).length > 0 && item.statements.every(s => map[s.id] === s.category);
-      }
-      if (item.tipo === 6) {
-        const seq = Array.isArray(answer.seq) ? answer.seq : [];
-        return seq.length === (item.sentences || []).length && seq.every((id, i) => id === item.sentences[i].id);
-      }
-      if (item.tipo === 12) {
-        const map = answer.rows || {};
-        return (item.rows || []).length > 0 && item.rows.every(r => String(map[r.key] || '').trim().toLowerCase() === r.expected.trim().toLowerCase());
-      }
       if (item.tipo === 16 || item.tipo === 18) {
         const picked = Array.isArray(answer.picked) ? answer.picked : [];
         return picked.length > 0 && (item.correctIds || []).length > 0 && item.correctIds.every(id => picked.includes(id));
@@ -173,8 +160,7 @@
       if (item.tipo === 3 || item.tipo === 19 || item.tipo === 24) {
         const want = (item.areas || []).filter(a => a.correcta).map(a => a.id);
         const picked = Array.isArray(answer.picked) ? answer.picked : [];
-        if (want.length > 0) return want.length === picked.length && want.every(id => picked.includes(id));
-        return picked.length === (item.targetCount || (item.areas || []).length);
+        return want.length > 0 ? want.length === picked.length && want.every(id => picked.includes(id)) : picked.length === (item.targetCount || (item.areas || []).length);
       }
       if (item.fields) {
         const map = answer.fields || {};
@@ -189,53 +175,30 @@
       }
       return false;
     }
-
     if (item.tipo === 7) {
       const rawText = String(answer.text ?? answer ?? '').trim();
       if (!rawText) return false;
       if (item.numericValue !== null && item.numericValue !== undefined && Number.isFinite(Number(item.numericValue))) {
-        const userNum = parseNumericAnswer(rawText);
-        if (numbersMatchRounded(userNum, Number(item.numericValue), Number(item.tolerance) || 0.01)) return true;
+        if (numbersMatchRounded(parseNumericAnswer(rawText), Number(item.numericValue), Number(item.tolerance) || 0.01)) return true;
       }
       return matchOpenMathExpression(rawText, item.expectedText || item.correctAnswer);
     }
-    if (item.tipo === 4) {
-      const chosen = String(answer.optionId || '');
-      return Boolean((item.options || []).find(o => o.id === chosen && o.isCorrect));
-    }
-    if (item.tipo === 5) {
-      const map = answer.map || {};
-      const stmts = item.statements || [];
-      return stmts.length > 0 && stmts.every(s => map[s.id] === s.category);
-    }
-    if (item.tipo === 6) {
-      const seq = Array.isArray(answer.seq) ? answer.seq : [];
-      return seq.length === (item.sentences || []).length && seq.every((id, i) => id === item.sentences[i].id);
-    }
-    if (item.tipo === 12) {
-      const map = answer.rows || {};
-      return (item.rows || []).length > 0 && item.rows.every(r => String(map[r.key] || '').trim().toLowerCase() === r.expected.trim().toLowerCase());
-    }
+    if (item.tipo === 4) return Boolean((item.options || []).find(o => o.id === String(answer.optionId || '') && o.isCorrect));
     return false;
   }
 
   function isDemoItemAnswered(item, answer) {
     if (!item || answer == null) return false;
-    if (item.isOriginal) {
-      if (item.tipo === 4 || item.tipo === 23) return Object.values(answer.tokens || {}).some(Boolean);
-      if (item.tipo === 5) return (item.statements || []).length > 0 && (item.statements || []).every(s => Boolean(answer.map?.[s.id]));
-      if (item.tipo === 6) return Array.isArray(answer.seq) && answer.seq.length > 0;
-      if (item.tipo === 12) return Object.values(answer.rows || {}).some(v => String(v || '').trim().length > 0);
-      if ([3, 16, 18, 19, 24].includes(item.tipo)) return Array.isArray(answer.picked) && answer.picked.length > 0;
-      if (item.fields) return Object.values(answer.fields || {}).some(v => String(v || '').trim().length > 0);
-      return false;
-    }
-    if (item.tipo === 7) return String(answer.text ?? '').trim().length > 0;
-    if (item.tipo === 4) return Boolean(answer.optionId);
-    if (item.tipo === 5) return (item.statements || []).length > 0 && (item.statements || []).every(s => Boolean(answer.map?.[s.id]));
+    if (item.tipo === 5) return (item.statements || []).length > 0 && item.statements.every(s => Boolean(answer.map?.[s.id]));
     if (item.tipo === 6) return Array.isArray(answer.seq) && answer.seq.length > 0;
     if (item.tipo === 12) return Object.values(answer.rows || {}).some(v => String(v || '').trim().length > 0);
-    return false;
+    if (item.isOriginal) {
+      if (item.tipo === 4 || item.tipo === 23) return Object.values(answer.tokens || {}).some(Boolean);
+      if ([3, 16, 18, 19, 24].includes(item.tipo)) return Array.isArray(answer.picked) && answer.picked.length > 0;
+      return item.fields ? Object.values(answer.fields || {}).some(v => String(v || '').trim().length > 0) : false;
+    }
+    if (item.tipo === 7) return String(answer.text ?? '').trim().length > 0;
+    return item.tipo === 4 ? Boolean(answer.optionId) : false;
   }
 
   function formatSeconds(totalSec) {
@@ -244,27 +207,70 @@
     return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
   }
 
-  const DEMO_STORAGE_KEY = 'excoba_demo_session_v1';
+  const DEMO_LEGACY_KEY = 'excoba_demo_session_v1';
+  const DEMO_STORAGE_KEY = 'excoba_demo_sessions_v2';
 
-  function readDemoStorage(storage) {
+  function parseStorageJson(storage, key) {
     try {
-      const raw = storage?.getItem?.(DEMO_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
+      const p = JSON.parse(storage?.getItem?.(key) || 'null');
+      return p && typeof p === 'object' ? p : null;
     } catch (_) { return null; }
   }
 
-  function writeDemoStorage(storage, payload) {
-    try { storage?.setItem?.(DEMO_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+  function readVersionedStore(storage) {
+    const s = parseStorageJson(storage, DEMO_STORAGE_KEY);
+    return s?.byVersion && typeof s.byVersion === 'object' ? s : { schema: 2, byVersion: {} };
+  }
+
+  function loadVersionedSession(storage, bankVersion) {
+    const ver = String(bankVersion || '');
+    const entry = readVersionedStore(storage).byVersion?.[ver];
+    if (entry && entry.bankVersion === ver) return entry;
+    const legacy = parseStorageJson(storage, DEMO_LEGACY_KEY);
+    return legacy?.bankVersion === ver ? legacy : null;
+  }
+
+  function writeDemoStorage(storage, bankVersion, payload) {
+    try {
+      const ver = String(bankVersion || '');
+      const store = readVersionedStore(storage);
+      store.schema = 2;
+      store.byVersion[ver] = { ...payload, schema: 2, bankVersion: ver, updatedAt: new Date().toISOString() };
+      storage?.setItem?.(DEMO_STORAGE_KEY, JSON.stringify(store));
+    } catch (_) {}
+  }
+
+  function summarizeSavedSession(entry, fallbackVer) {
+    if (!entry || typeof entry !== 'object') return null;
+    return {
+      bankVersion: String(entry.bankVersion || fallbackVer),
+      updatedAt: entry.updatedAt || null,
+      activeTitle: entry.activeTitle || entry.selectedSubjectKey || 'EXCOBA',
+      selectedSubjectKey: entry.selectedSubjectKey || 'DEMO180',
+      selectedTopicRef: entry.selectedTopicRef || '',
+      answeredCount: Object.keys(entry.answers || {}).length,
+      elapsedSeconds: Number.isFinite(Number(entry.elapsedSeconds)) ? Math.floor(Number(entry.elapsedSeconds)) : 0,
+      hasFinished: Boolean(entry.hasFinished),
+      frozenResults: entry.frozenResults || null,
+    };
+  }
+
+  function collectArchivedSessions(storage, currentVersion) {
+    const ver = String(currentVersion || '');
+    const out = Object.entries(readVersionedStore(storage).byVersion || {})
+      .filter(([k]) => k !== ver).map(([k, entry]) => summarizeSavedSession(entry, k)).filter(Boolean);
+    const legacy = parseStorageJson(storage, DEMO_LEGACY_KEY);
+    if (legacy && legacy.bankVersion !== ver) {
+      const legVer = legacy.bankVersion || 'legacy-pre-v4';
+      if (!out.some(s => s.bankVersion === legVer)) out.push(summarizeSavedSession(legacy, legVer));
+    }
+    return out;
   }
 
   function restoreDemo180(savedIds, packages, allItems, byId) {
     if (!Array.isArray(savedIds) || savedIds.length < 20) return buildRandomDemo180(packages, allItems, 20);
     const resolved = savedIds.map(id => byId.get(String(id))).filter(Boolean);
-    return resolved.length >= Math.floor(savedIds.length * 0.9)
-      ? resolved
-      : buildRandomDemo180(packages, allItems, 20);
+    return resolved.length >= Math.floor(savedIds.length * 0.9) ? resolved : buildRandomDemo180(packages, allItems, 20);
   }
 
   root.useDemoExcoba = (datasetOverride = null) => {
@@ -274,10 +280,13 @@
     const raw = datasetOverride || root.EXCOBA_DEMO_TEMARIO || {
       version: 'empty', totalTopics: 0, reactivosPerTopic: 20, totalReactivos: 0, originalCount: 0, packages: [], items: [],
     };
+    const bankVersion = String(raw.version || 'empty');
     const packages = raw.packages || [];
     const allItems = raw.items || [];
     const byId = new Map(allItems.map(it => [String(it.id), it]));
-    const saved = readDemoStorage(storage);
+    // Aislamiento estricto por versión del banco: nunca recalificar respuestas de v3/anteriores contra reactivos nuevos con el mismo ID
+    const saved = loadVersionedSession(storage, bankVersion);
+    const archivedSessions = ref(collectArchivedSessions(storage, bankVersion));
 
     const demo180Items = ref(restoreDemo180(saved?.demo180Ids, packages, allItems, byId));
     const demo180Topics = () => packages.filter(p => !p.isOriginal).map(p => ({
@@ -321,6 +330,7 @@
     const answers = ref(savedAnswers);
     const showResults = ref(Boolean(saved?.showResults));
     const hasFinished = ref(Boolean(saved?.hasFinished));
+    const frozenResults = ref(saved?.frozenResults || null);
     const elapsedSeconds = ref(Math.max(0, Number.isFinite(Number(saved?.elapsedSeconds)) ? Math.floor(Number(saved.elapsedSeconds)) : 0));
     let intervalId = null;
 
@@ -408,8 +418,8 @@
     }
 
     function persistSession() {
-      writeDemoStorage(storage, {
-        schema: 1,
+      writeDemoStorage(storage, bankVersion, {
+        activeTitle: activeTitle.value,
         selectionMode: selectionMode.value,
         selectedSubjectKey: selectedSubjectKey.value,
         selectedPackageId: selectedPackageId.value,
@@ -420,6 +430,7 @@
         elapsedSeconds: elapsedSeconds.value,
         hasFinished: hasFinished.value,
         showResults: showResults.value,
+        frozenResults: frozenResults.value,
       });
     }
 
@@ -439,6 +450,7 @@
       answers.value = {};
       showResults.value = false;
       hasFinished.value = false;
+      frozenResults.value = null;
       elapsedSeconds.value = 0;
       persistSession();
     }
@@ -483,7 +495,22 @@
         persistSession();
       }
     }
-    function finish() { stopClock(); hasFinished.value = true; showResults.value = true; persistSession(); }
+    function finish() {
+      if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      const snap = resultsSummary.value;
+      frozenResults.value = {
+        totalCorrect: snap.totalCorrect,
+        totalWrong: snap.totalWrong,
+        totalQuestions: snap.totalQuestions,
+        percentage: snap.percentage,
+        elapsedSeconds: elapsedSeconds.value,
+        activeTitle: activeTitle.value,
+        finishedAt: new Date().toISOString(),
+      };
+      hasFinished.value = true;
+      showResults.value = true;
+      persistSession();
+    }
 
     function formatStageLabel(stage) {
       const s = String(stage || '').trim();
@@ -530,6 +557,9 @@
 
     return {
       version: raw.version,
+      bankVersion,
+      archivedSessions,
+      frozenResults,
       totalTopics: raw.totalTopics,
       reactivosPerTopic: raw.reactivosPerTopic,
       totalReactivos: raw.totalReactivos,
